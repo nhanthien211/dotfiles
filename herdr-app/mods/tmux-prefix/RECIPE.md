@@ -11,7 +11,7 @@ A single rounded panel, half the window wide (the overlay is `width: 0.5`), cent
 - **Title row**, 18 px content height: `Ctrl+Space` in 12 px bold `t.accent`; then an 11 px state word — `waiting for a key` in `t.muted`, or `Repeat · 500 ms` in `t.foreground` while the repeat window is open; then a spacer; then 10.5 px `t.dim` on the right: `Esc cancel · ^Space literal · ↻ repeats`.
 - **Four columns** (`COLUMNS = 4`), filled top to bottom, each row 17 px with a 6 px gap: the key in 18 px bold `t.accent` (`←` `↓` `↑` `→` for the arrow keys, everything else literal), the label in `t.foreground`, and a right-aligned `↻` (8 px, 9.5 px `t.dim`) on repeatable rows.
 - **Footer**, 10 px `t.dim`: `0–9 tabs (0 = 10) · arrows focus · ? all bindings`; after `?` it reads `? fewer bindings`.
-- Short list (16 rows): `c % " x n p h j k l J K s w z d`. `?` switches to the full list (30 rows) which adds the four arrow rows and `0`–`9`.
+- Short list (16 rows): `c % : x n p h j k l J K s w z d`. `?` switches to the full list (30 rows) which adds the four arrow rows and `0`–`9`.
 
 ## How it behaves
 
