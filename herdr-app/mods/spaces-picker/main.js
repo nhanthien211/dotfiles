@@ -52,6 +52,11 @@ function spaceFolder(s) {
   return panes().find((p) => tabs.has(p.tab) && p.cwd)?.cwd ?? s.folder;
 }
 
+// Worktree facts last for the app session: reopening the picker draws the final
+// order on its first frame instead of re-arranging rows once git answers.
+const GIT = {};
+const gitKey = (s) => `${s.machine ?? ""}|${spaceFolder(s)}`;
+
 // cmd+p's status glyphs: a spinner while working, ○ idle, ● done or blocked
 // (in that status's theme color), · for a tab with no agent.
 function glyph(t, st) {
@@ -65,19 +70,23 @@ export default class SpacesPicker extends View {
     this.hover = null;
     this.revealed = null;
     this.scroll = ScrollHandle.new();
-    this.git = {}; // machine|folder -> { linked, repo } | null
     this.handle = cx.focus_handle();
     this.handle.focus();
-    // A space's git is read once, off the render pass.
-    cx.spawn(async (cx) => this.loadGit(cx));
+    // Show nothing until every space's worktree fact is known, so the panel
+    // never animates from a flat list into the nested one.
+    this.ready = spaces().every((s) => gitKey(s) in GIT);
+    if (!this.ready) cx.spawn(async (cx) => this.loadGit(cx));
   }
 
   // Which spaces are linked worktrees, and of which repo: the sidebar's view,
   // so a worktree can sit under its main checkout here too.
   async loadGit(cx) {
-    for (const space of spaces()) {
-      const key = `${space.machine ?? ""}|${spaceFolder(space)}`;
-      if (key in this.git) continue;
+    const now = spaces();
+    const live = new Set(now.map(gitKey));
+    for (const key of Object.keys(GIT)) if (!live.has(key)) delete GIT[key];
+    for (const space of now) {
+      const key = gitKey(space);
+      if (key in GIT) continue;
       try {
         const options = { cwd: spaceFolder(space), ...(space.machine ? { on: space.machine } : {}) };
         const [top, common] = await Promise.all([
@@ -85,17 +94,18 @@ export default class SpacesPicker extends View {
           exec("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], options),
         ]);
         if (top.code !== 0 || common.code !== 0) {
-          this.git[key] = null;
+          GIT[key] = null;
         } else {
           const root = top.stdout.trim();
           const repo = common.stdout.trim();
-          this.git[key] = { linked: repo !== `${root}/.git`, repo: `${space.machine ?? ""}|${repo}` };
+          GIT[key] = { linked: repo !== `${root}/.git`, repo: `${space.machine ?? ""}|${repo}` };
         }
       } catch {
-        this.git[key] = null;
+        GIT[key] = null;
       }
-      cx.notify();
     }
+    this.ready = true;
+    cx.notify();
   }
 
   // Spaces in order, each worktree moved under the first space of its repo —
@@ -103,7 +113,7 @@ export default class SpacesPicker extends View {
   rows() {
     const entries = spaces().map((space) => ({
       space,
-      git: this.git[`${space.machine ?? ""}|${spaceFolder(space)}`] ?? null,
+      git: GIT[gitKey(space)] ?? null,
       tree: false,
     }));
     const mains = new Set(entries.filter((e) => e.git && !e.git.linked).map((e) => e.git.repo));
@@ -276,10 +286,14 @@ export default class SpacesPicker extends View {
     return v_flex()
       .id("spaces-picker")
       .track_focus(this.handle)
+      .opacity(this.ready ? 1 : 0)
       .w_full()
       .min_h(0)
       .p(16)
       .gap(10)
+      .rounded(12)
+      .border_1()
+      .border_color(t.border)
       .bg(t.popover)
       .text_size(13)
       .on_key_down((e, cx) => {

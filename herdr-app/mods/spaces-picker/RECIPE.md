@@ -6,7 +6,7 @@
 
 ## What you see
 
-A centred popup, 780×420, 56 px below the top edge (`mods/spaces-picker/mod.json`): `p(16)`, `gap(10)`, `t.popover` background, 13 px text.
+A centred popup, 780×420, 56 px below the top edge (`mods/spaces-picker/mod.json`, `frame: "none"` so the mod draws its own 12 px radius and 1 px `t.border`): `p(16)`, `gap(10)`, `t.popover` background, 13 px text.
 
 - **Header**, 15 px semibold `Switch spaces`, with an `Esc` chip (6×2 padding, 5 radius, 11 px `t.dim`) on the right.
 - **Two bordered columns**, 332 px high, 12 px apart, each `p(8)`, `rounded(9)`, 1 px `t.border`, 294 px scroll area:
@@ -25,6 +25,7 @@ A centred popup, 780×420, 56 px below the top edge (`mods/spaces-picker/mod.jso
 - **Hover** previews a space's tabs in the right column without moving the selection; leaving restores the selected space. Clicking a space switches to it; clicking a tab closes the picker and runs `tab.select {id}`.
 - **Worktrees**: on open the mod reads each space's git once (`exec`): `rev-parse --show-toplevel` and `rev-parse --git-common-dir` with `cwd` = the space's first live terminal folder (else its folder) and `on` = the space's machine. `linked` is when the common dir is not `<top>/.git`; the common dir is the repo key. Rows are reordered like the sidebar: walk spaces in order, skip linked worktrees, and after the first space of a repo emit its worktrees as indented sub-rows (only when that main space is present; otherwise they stay normal rows).
 - Selection starts on the shown space; it is clamped when rows change. The left list scrolls to keep the selection in view.
+- **First frame is final**: worktree facts are cached in memory for the session. On a cold read (first open after a space was added, moved or the mod reloaded) the panel stays fully transparent until every space has its answer, then appears in one frame already nested — never flat-then-reordered. Reopening is instant.
 
 ## Built from
 
@@ -39,7 +40,7 @@ A centred popup, 780×420, 56 px below the top edge (`mods/spaces-picker/mod.jso
 ## Watch out
 
 - The popup has a fixed 780×420 size; a longer space list scrolls inside its 294 px area, but a narrower window clips the panel.
-- **Worktree nesting is asynchronous**: the first frame shows the plain space order; the branch rows appear as git answers arrive (usually one frame). Remote spaces need `exec(on)` to succeed; failures leave the space flat.
+- **Worktree nesting is asynchronous underneath**, but hidden: a cold read keeps the panel invisible until done, so there is no visible reorder. Remote spaces need `exec(on)` to succeed; failures leave that space flat.
 - The 52-letter ceiling is real: past it rows have no chip. Letters are session-stable, not permanent — a mod reload reshuffles them.
 - The right column follows hover preferentially; if hover feels sticky, the pointer is still over a row.
 - `.when(p.active)` styling marks the *shown space*, not the highlighted row; both can differ while hovering.
