@@ -2,13 +2,14 @@
 // unique letter (a–z, then A–Z) shown in a boxed chip; pressing it switches
 // there at once. ↑↓ moves the selection, Enter switches to it, and the right
 // column follows the hovered or selected space with its tabs, agent status and
-// program, like cmd+p. Clicking a tab goes straight to it. Opened from the tmux
+// program, like cmd+p; worktrees sit under their main checkout with a branch
+// icon, as in the spaces sidebar. Clicking a tab goes straight to it. Opened from the tmux
 // prefix (Ctrl+Space, then s) or with
 // `herdr-app do mod.open --name spaces-picker`.
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { agents, spaces, run, theme, props, closeOverlay, shared, setShared } from "herdr";
+import { agents, exec, panes, spaces, run, theme, props, closeOverlay, shared, setShared } from "herdr";
 
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
 
@@ -45,6 +46,12 @@ const UPPER = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 // a closed space gives its letter back, and only a mod reload reshuffles.
 const HINTS = {};
 
+// Where a space is now: its first terminal's folder, else where it was made.
+function spaceFolder(s) {
+  const tabs = new Set((s.tabs ?? []).map((t) => t.id));
+  return panes().find((p) => tabs.has(p.tab) && p.cwd)?.cwd ?? s.folder;
+}
+
 // cmd+p's status glyphs: a spinner while working, ○ idle, ● done or blocked
 // (in that status's theme color), · for a tab with no agent.
 function glyph(t, st) {
@@ -58,8 +65,59 @@ export default class SpacesPicker extends View {
     this.hover = null;
     this.revealed = null;
     this.scroll = ScrollHandle.new();
+    this.git = {}; // machine|folder -> { linked, repo } | null
     this.handle = cx.focus_handle();
     this.handle.focus();
+    // A space's git is read once, off the render pass.
+    cx.spawn(async (cx) => this.loadGit(cx));
+  }
+
+  // Which spaces are linked worktrees, and of which repo: the sidebar's view,
+  // so a worktree can sit under its main checkout here too.
+  async loadGit(cx) {
+    for (const space of spaces()) {
+      const key = `${space.machine ?? ""}|${spaceFolder(space)}`;
+      if (key in this.git) continue;
+      try {
+        const options = { cwd: spaceFolder(space), ...(space.machine ? { on: space.machine } : {}) };
+        const [top, common] = await Promise.all([
+          exec("git", ["rev-parse", "--path-format=absolute", "--show-toplevel"], options),
+          exec("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], options),
+        ]);
+        if (top.code !== 0 || common.code !== 0) {
+          this.git[key] = null;
+        } else {
+          const root = top.stdout.trim();
+          const repo = common.stdout.trim();
+          this.git[key] = { linked: repo !== `${root}/.git`, repo: `${space.machine ?? ""}|${repo}` };
+        }
+      } catch {
+        this.git[key] = null;
+      }
+      cx.notify();
+    }
+  }
+
+  // Spaces in order, each worktree moved under the first space of its repo —
+  // the same arrangement the spaces sidebar shows.
+  rows() {
+    const entries = spaces().map((space) => ({
+      space,
+      git: this.git[`${space.machine ?? ""}|${spaceFolder(space)}`] ?? null,
+      tree: false,
+    }));
+    const mains = new Set(entries.filter((e) => e.git && !e.git.linked).map((e) => e.git.repo));
+    const nested = (e) => Boolean(e.git?.linked && mains.has(e.git.repo));
+    const out = [];
+    const placed = new Set();
+    for (const entry of entries) {
+      if (nested(entry)) continue;
+      out.push(entry);
+      if (!entry.git || entry.git.linked || placed.has(entry.git.repo)) continue;
+      placed.add(entry.git.repo);
+      for (const kid of entries.filter((x) => nested(x) && x.git.repo === entry.git.repo)) out.push({ ...kid, tree: true });
+    }
+    return out;
   }
 
   close() {
@@ -101,9 +159,9 @@ export default class SpacesPicker extends View {
   }
 
   move(delta, cx) {
-    const list = spaces();
-    if (!list.length) return;
-    this.at = ((this.at ?? 0) + delta + list.length) % list.length;
+    const count = this.rows().length;
+    if (!count) return;
+    this.at = ((this.at ?? 0) + delta + count) % count;
     this.hover = null;
     cx.notify();
   }
@@ -119,19 +177,20 @@ export default class SpacesPicker extends View {
 
   render() {
     const t = theme();
-    const list = spaces();
+    const rows = this.rows();
+    const list = rows.map((r) => r.space);
     this.assign(list);
-    if (this.at === null || this.at >= list.length) {
-      const i = list.findIndex((p) => p.active);
+    if (this.at === null || this.at >= rows.length) {
+      const i = rows.findIndex((r) => r.space.active);
       this.at = i >= 0 ? i : 0;
     }
-    const sel = list[this.at];
+    const sel = rows[this.at]?.space;
     if (this.at !== this.revealed) {
       this.revealed = this.at;
       this.scroll.scroll_to_item(this.at);
     }
     // Hovering a space previews its tabs without moving the selection.
-    const focus = list.find((p) => p.id === this.hover) ?? sel;
+    const focus = rows.find((r) => r.space.id === this.hover)?.space ?? sel;
     const tabs = focus?.tabs ?? [];
     const byTab = this.agentsByTab();
 
@@ -147,7 +206,8 @@ export default class SpacesPicker extends View {
         .child(ch);
     };
 
-    const spaceRow = (p) => {
+    const spaceRow = (row) => {
+      const p = row.space;
       const on = p === sel;
       const hot = p.id === this.hover;
       return h_flex()
@@ -171,10 +231,18 @@ export default class SpacesPicker extends View {
           }
         })
         .on_click(() => this.open(p))
+        // A worktree is a sub-row: the whole row (letter included) indents, then
+        // the branch icon stands in for the avatar, like the spaces sidebar.
+        .when(row.tree, (el) => el.pl(39))
         .when(Boolean(HINTS[p.id]), (el) => el.child(hint(p)))
-        .child(
-          div().size(18).flex_none().rounded(5).bg(spaceColor(t, p)).flex().items_center().justify_center()
-            .text_size(10.5).font_bold().text_color("#ffffff").child([...p.name][0]?.toUpperCase() ?? "?"),
+        .when(row.tree, (el) =>
+          el.child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)),
+        )
+        .when(!row.tree, (el) =>
+          el.child(
+            div().size(18).flex_none().rounded(5).bg(spaceColor(t, p)).flex().items_center().justify_center()
+              .text_size(10.5).font_bold().text_color("#ffffff").child([...p.name][0]?.toUpperCase() ?? "?"),
+          ),
         )
         .child(div().flex_1().truncate().text_size(12.5).when(p.active, (d) => d.font_semibold()).child(p.name))
         .when(p.machine, (el) => el.child(div().text_size(10.5).text_color(t.dim).child(p.machine)));
@@ -240,10 +308,10 @@ export default class SpacesPicker extends View {
         h_flex().h(332).min_h(0).gap(12)
           .child(
             v_flex().w(300).flex_none().min_h(0).gap(6).p(8).rounded(9).border_1().border_color(t.border)
-              .child(label(list.length ? `Spaces · ${list.length}` : "Spaces"))
+              .child(label(rows.length ? `Spaces · ${rows.length}` : "Spaces"))
               .child(
-                list.length
-                  ? v_flex().h(294).min_h(0).overflow_y_scrollbar().track_scroll(this.scroll).children(list.map(spaceRow))
+                rows.length
+                  ? v_flex().h(294).min_h(0).overflow_y_scrollbar().track_scroll(this.scroll).children(rows.map(spaceRow))
                   : v_flex().h(294).items_center().justify_center()
                       .child(div().text_size(12).text_color(t.dim).child("No spaces")),
               ),
