@@ -3,6 +3,7 @@
   "type": "column",
   "titlebar": "none",
   "traffic_lights": [16, 9],
+  "theme": "catppuccin-mocha",
   "background": "canvas",
   "gap": 0,
   "terminal_padding": [4, 6],
