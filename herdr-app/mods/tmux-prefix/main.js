@@ -15,6 +15,7 @@ const REPEAT_MS = 500;
 const COLUMNS = 4;
 const BINDINGS = [
   ["c", "New tab", "tab.new"],
+  ["r", "Rename tab", "tab.rename"],
   ["%", "Split right", "pane.split", { direction: "right" }],
   [":", "Split down", "pane.split", { direction: "down" }],
   ["x", "Close pane", "pane.close"],
