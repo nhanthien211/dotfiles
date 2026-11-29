@@ -82,6 +82,7 @@ export function bar(t, active, data, now, onOpen) {
   });
   return h_flex()
     .size_full()
+    .min_w(0)
     .items_center()
     .justify_end()
     .px(12)

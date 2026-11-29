@@ -1,56 +1,61 @@
 # Spaces picker
 
-`Ctrl+Space` then `s` opens a compact two-column picker: spaces on the left with a random jump letter each, and the tabs of the hovered or selected space on the right, with agent status and program. Press a space's letter to switch to it at once; arrows move, Enter switches, clicking a tab goes straight there. Worktrees sit under their main checkout with a branch icon, like the spaces sidebar.
+A telescope-style spaces picker in a centered dialog: the left `Spaces` pane lists every space with a one-letter jump chip; the right `Tabs` pane previews the tabs of the selected or hovered space. Opened from the tmux prefix with **Ctrl+Space**, then `s`. It has the same dialog, panes, badges and full-height layout as the layout picker, but **no search bar** — the jump letters are kept. There is no title bar, no Esc chip and no footer.
 
 ![Spaces picker](preview.png)
 
 ## What you see
 
-A centred popup, 780×420, 56 px below the top edge (`mods/spaces-picker/mod.json`, `frame: "none"` so the mod draws its own 12 px radius and 1 px `t.border`): `p(16)`, `gap(10)`, `t.popover` background, 13 px text.
+A centered dialog 820 px wide and 70% of the window's height. Its frame is Herdr's dialog frame (the window behind is dimmed); the mod draws the panes inside with 8 px between the columns and 10 px around everything. The panes fill the dialog's height.
 
-- **Header**, 15 px semibold `Switch spaces`, with an `Esc` chip (6×2 padding, 5 radius, 11 px `t.dim`) on the right.
-- **Two bordered columns**, 332 px high, 12 px apart, each `p(8)`, `rounded(9)`, 1 px `t.border`, 294 px scroll area:
-  - **Left**, 300 px wide: heading `Spaces · n` (11 px semibold `t.dim`). Each row is 34 px (`mx(2)`, `px(9)`, `gap(9)`, `rounded(7)`): jump chip, avatar, name, and the machine name when the space is on another machine. The selected row is `t.hover`, a hovered one `t.raised`.
-    - **Jump chip**: 20×20, `rounded(5)`, 1 px `t.accent` border, the letter in 11.5 px semibold `t.accent`. For worktrees the whole row indents 30 px extra (`pl(39)`), the chip comes with it, and a 13 px `mods/workspace-chrome/branch.svg` in `t.dim` replaces the avatar.
-    - **Avatar**: 18×18, `rounded(5)`, initial in 10.5 px bold white, background from `shared("space.colors")` (same rule as the sidebar: `PROJECT_COLORS` `ansi6 ansi3 ansi4 ansi5 ansi2 ansi1`, a stored `#rrggbb` allowed; `~` uses `t.dim`).
-    - **Name**: 12.5 px, semibold while it is the shown space. Machine: 10.5 px `t.dim`.
-  - **Right**, the remaining width: heading `Tabs` (11 px semibold `t.dim`). Each tab row is 30 px (`px(9)`, `gap(8)`, `rounded(6)`): status glyph, 12 px name (semibold when it is that space's shown tab; `t.raised` background), an optional `settled` tag, and the programs of the tab's agents joined with ` · ` (10.5 px `t.dim`).
-    - Status glyphs, as in cmd+p: spinner `mods/workspace-chrome/spinner.svg` 12 px in `t.working`; `○` idle; `●` done; `●` in `t.blocked`; `·` when no agent.
-- **Footer**, 11 px `t.dim`: `↑↓ move · Enter switch space · press a space's letter to jump · hover shows tabs · click a tab to open it`.
+- **Title badges**: each pane's top border is a 1 px `t.border` line with a gap in the middle. A 16 px badge straddles that gap: 6 px of horizontal padding, `rounded(3)`, a filled `t.accent` background, 11 px semibold `t.accent_foreground` text. The badge sits `mt(-8)` so half of it is above the line.
+- **Spaces** pane, 300 px, full height:
+  - A 34 px row per space, inset 2 px, `px(9)`, `rounded(7)`. Rows show, left to right: a 20 px jump-letter chip (outlined in `t.accent`, `rounded(5)`), an 18 px rounded avatar in the space's colour with its initial (a branch icon instead for a worktree), the space name in 12.5 px (semibold when active), and the machine in `t.dim` for another computer.
+  - Worktree spaces are nested under their main checkout with a 39 px indent and a branch icon.
+  - The selected row is `t.hover`; another row under the pointer is `t.raised`; both also get `t.hover` on direct hover. Clicking a space switches to it.
+  - With no spaces, the pane says `No spaces`.
+- **Tabs** pane, the rest of the width and full height:
+  - A 30 px row per tab of the focused space: a status glyph (spinner while working, `●` blocked/done, `○` idle, `·` no agent), the 12 px tab name (semibold when active), `settled` when set, and the agents in the tab (`· who`) in `t.dim`.
+  - The active tab of the active space is `t.raised`; rows use `t.hover` under the pointer. Clicking a tab switches to that tab.
+  - With no tabs, the pane says `No tabs`.
+- **No footer**.
 
 ## How it behaves
 
-- **Letters**: every space gets one random unused character, lowercase `a`–`z` first, then `A`–`Z` (52 max; beyond that a space gets none and is still reachable with ↑↓/Enter). Case-sensitive, chord-proof (Ctrl/Alt/Cmd presses never jump). The map lives at module scope (`HINTS`) so it survives closing/reopening the picker for the session; a space that disappears gives its letter back, and only a mod reload reshuffles.
-- **Keyboard**: ↑/↓ wrap over the display order; Enter switches to the selection (`space.select {id}`); a letter switches immediately to that space; Escape closes. The root owns the keyboard from init (`track_focus` + `focus()`), so no click is needed.
-- **Hover** previews a space's tabs in the right column without moving the selection; leaving restores the selected space. Clicking a space switches to it; clicking a tab closes the picker and runs `tab.select {id}`.
-- **Worktrees**: on open the mod reads each space's git once (`exec`): `rev-parse --show-toplevel` and `rev-parse --git-common-dir` with `cwd` = the space's first live terminal folder (else its folder) and `on` = the space's machine. `linked` is when the common dir is not `<top>/.git`; the common dir is the repo key. Rows are reordered like the sidebar: walk spaces in order, skip linked worktrees, and after the first space of a repo emit its worktrees as indented sub-rows (only when that main space is present; otherwise they stay normal rows).
-- Selection starts on the shown space; it is clamped when rows change. The left list scrolls to keep the selection in view.
-- **First frame is final**: worktree facts are cached in memory for the session. On a cold read (first open after a space was added, moved or the mod reloaded) the panel stays fully transparent until every space has its answer, then appears in one frame already nested — never flat-then-reordered. Reopening is instant.
+- **A space's letter** jumps to that space at once: lower-case letters are handed out first, then upper-case once `a`–`z` are used up. Letters last for the app session; a closed space gives its letter back. Type the letter while the dialog is open (no modifier).
+- **↑ / ↓** move the selection and wrap; the Tabs pane previews the selected space.
+- **Enter** switches to the selected space with `space.select {id}` and closes the dialog.
+- **Hover** previews a space's tabs without moving the selection; moving away returns to the selected space's tabs.
+- **Click** a space switches to it; clicking a tab closes the dialog and selects that tab (`tab.select {id}`).
+- **Esc** closes without switching. The selection starts on the active space.
+- The dialog waits for the worktree facts before drawing (`opacity` 0), so the list never reflows from flat to nested after it appears.
 
 ## Built from
 
-- `mods/spaces-picker/mod.json`: `{ "place": "none", "title": "Spaces picker", "overlay": { "kind": "popup", "at": "top", "offset": 56, "width": 780, "height": 420 } }`.
+- `mods/spaces-picker/mod.json`: `{ "place": "none", "title": "Spaces picker", "overlay": { "kind": "dialog", "width": 820, "height": 0.7 } }`. A dialog is centered by the app; `0.7` is 70% of the window height.
 - `mods/spaces-picker/main.js`:
-  - `herdr`: `agents`, `exec`, `panes`, `spaces`, `run`, `theme`, `props`, `closeOverlay`, `shared`, `setShared`; `gpui-kit`: `View`, `div`, `svg`; `gpui-base`: `v_flex`, `h_flex`, `ScrollHandle`.
-  - Commands: `space.select {id}`, `tab.select {id}`.
-  - Data: `spaces()` (`name`, `active`, `machine`, `tabs[]`), `TabInfo` (`name`, `status`, `active`, `settled`), `agents()` (`tab`, `program.name`); `shared("space.colors")` is written with `setShared` on first sight, exactly like the shipped `picker`/`spaces` mods so avatars agree everywhere.
-  - Shipped art: `mods/workspace-chrome/spinner.svg`, `mods/workspace-chrome/branch.svg` (and no other assets).
-- Opened with `mod.open:spaces-picker`; in this dotfiles setup the tmux-prefix panel binds it to `s` (`Ctrl+Space`, `s`). No `keys.json` of its own.
+  - `herdr`: `agents`, `closeOverlay`, `exec`, `panes`, `props`, `run`, `setShared`, `shared`, `spaces`, `theme`; `gpui-kit`: `View`, `div`, `svg`; `gpui-base`: `v_flex`, `h_flex`, `ScrollHandle`.
+  - `pane(title, body, width)` draws the telescope frame: `border_l/r/b(1)` in `t.border`, a 1 px top line split into two `flex_1` segments, and the badge between them as a 16 px `div` with `mt(-8)`, `bg(t.accent)` and `text_color(t.accent_foreground)`. An 8 px spacer clears the badge. A numeric `width` fixes the pane (Spaces, 300 px); otherwise it is `flex_1()`.
+  - Root is `size_full()`, `p(10)`, on `t.popover`; the body row is `flex_1()`. The Spaces pane is `h_full()`; the Tabs pane is `flex_1().h_full()`. The lists are `flex_1().min_h(0)` with `overflow_y_scrollbar`; the spaces list has a `ScrollHandle`.
+  - `HINTS` maps space ids to letters; `assign(list)` hands out `a`–`z` then `A`–`Z`, keeps used letters for the session, and gives a closed space's letter back. `typed(e)` returns a printable character only for plain presses, so letters jump but chords do not.
+  - `rows()` nests worktree spaces under their repo; `spaceRow` and `tabRow` draw them. `open(space)` closes and runs `space.select {id}`; a tab click closes and runs `tab.select {id}`.
+  - `init` focuses its own handle (and again after 100 ms, so the dialog takes the keyboard). The root `on_key_down` handles Escape, ↑/↓, Enter and the jump letters.
+- Opened by `Ctrl+Space s` in `mods/tmux-prefix` (`["s", "Spaces picker", "mod.open", { name: "spaces-picker" }]`), or `herdr-app do mod.open --name spaces-picker`.
 
 ## Watch out
 
-- The popup has a fixed 780×420 size; a longer space list scrolls inside its 294 px area, but a narrower window clips the panel.
-- **Worktree nesting is asynchronous underneath**, but hidden: a cold read keeps the panel invisible until done, so there is no visible reorder. Remote spaces need `exec(on)` to succeed; failures leave that space flat.
-- The 52-letter ceiling is real: past it rows have no chip. Letters are session-stable, not permanent — a mod reload reshuffles them.
-- The right column follows hover preferentially; if hover feels sticky, the pointer is still over a row.
-- `.when(p.active)` styling marks the *shown space*, not the highlighted row; both can differ while hovering.
-- `shared("space.colors")` is shared with Herdr's own mods: don't rename the keys or the avatars diverge.
+- **No search bar by design.** Plain letters are the jump keys, not a filter; adding a text field would take them away.
+- **Dialogs center and dim; popups do not center.** The centered 70%-tall look uses `kind: "dialog"`.
+- Jump letters come from a module-level `HINTS` map, so they survive closing/reopening and only reshuffle on a mod reload. Do not rely on a particular letter across reloads.
+- The root must be `size_full()` and the panes `flex_1()` for the dialog height to be filled; the Spaces pane is a fixed 300 px wide.
+- Worktree nesting depends on the git facts loaded in `loadGit`; the dialog stays invisible until they are known.
+- The jump letters are shown as outlined accent chips, while the pane titles are filled accent badges; both use `theme()`.
 
 ## Done when
 
 - `herdr-app check mods/spaces-picker` passes.
-- `Ctrl+Space`, `s` opens it with the branch panel focused; typing a letter switches spaces without clicking.
-- ↑↓ moves the highlight and the right column follows; Enter switches; Escape closes.
-- A worktree appears indented with the branch icon and its letter to the left of that icon, under its main space.
-- Hovering another space previews its tabs; clicking one of those tabs opens it.
-- Reopening the picker shows the same letters (until a mod reload).
+- `Ctrl+Space s` (or `herdr-app do mod.open --name spaces-picker`) opens a centered dialog about 70% as tall as the window, with `Spaces` and `Tabs` panes filling its height and no search bar or footer.
+- Pressing a space's letter switches to it and closes the dialog; ↑/↓ then Enter also switches.
+- Hovering a space shows that space's tabs on the right without moving the selection; clicking a tab switches to it.
+- Worktree spaces sit under their main checkout with a branch icon; the active space is bold and selected.
+- `herdr-app status` reports `errors: []` while the dialog is open.

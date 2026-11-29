@@ -62,6 +62,14 @@
     "ctrl-9": "space.select:9",
     "ctrl-space": "mod.open:tmux-prefix"
   },
+  "layout:herdr-tui": {
+    "cmd-e": "layout.toggle:panel",
+    "cmd-shift-e": "tui-tabs.sidebar-focus",
+    "cmd-shift-x": "tui-agents-list.close-task",
+    "cmd-alt-=": "tui-agents-list.grow-task",
+    "cmd-alt--": "tui-agents-list.shrink-task",
+    "cmd-alt-+": "tui-agents-list.grow-task"
+  },
   "terminal": {
     "cmd-f": "terminal.search",
     "cmd-a": "terminal.select_all",

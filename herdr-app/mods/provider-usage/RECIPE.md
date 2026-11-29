@@ -11,9 +11,10 @@ three windows, plans, sources and a Refresh action.
 ## What you see
 
 The mod is a 44 px block at the right end of the existing tmux top bar. It is
-right-aligned inside a 580 px block; the bar's background is `t.background`
-and the text is 11.8 px `t.muted`. A provider with several tabs or panes in
-the space still appears once.
+right-aligned inside a block up to 580 px wide; the tmux tab bar shrinks that
+block when the tabs need room. The bar's background is `t.background` and the
+text is 11.8 px `t.muted`. A provider with several tabs or panes in the space
+still appears once.
 
 Each provider segment, left to right:
 
@@ -80,6 +81,7 @@ The layout in `layouts/tmux.json`:
     { "id": "tabs", "type": "block", "size": { "weight": 1 },
       "content": { "mod": "tmux-bar", "props": { "reserveLeft": 580 } } },
     { "id": "usage", "type": "block", "size": { "px": 580 },
+      "min": 0, "max": 580,
       "content": { "mod": "provider-usage" } }
   ]
 }
@@ -88,6 +90,12 @@ The layout in `layouts/tmux.json`:
 The root column also sets `"resizable": false`. That stops a drag on the bar's
 bottom edge from changing its height and a drag between tabs and usage from
 changing their widths. Empty bar space still moves the window.
+
+The bar reports its measured width with `on_size_change` and
+`setShared("tmux.usageWidth", width)`. `mods/tmux-bar` reserves that live width
+so the tabs stay centred while this block shrinks; the layout's `px` is only the
+opening size. Keep the report, or the tab bar reserves 580 px and squeezes the
+tabs.
 
 `mod.json`:
 
@@ -154,9 +162,11 @@ OpenCode is its mark via Simple Icons (CC0). See `LICENSES.md` and
 
 ## Watch out
 
-- The 580 px block is sized for three providers at 11.8 px. Narrow it and the
-  text truncates; widen `usage` and `reserveLeft` together, or the tabs stop
-  being centred on the whole window.
+- The block is up to 580 px for three providers at 11.8 px. The tmux tab bar
+  shrinks it (down to 0) before the tabs shrink; `justify_end` and
+  `overflow_hidden` keep the rightmost content visible and clip from the left.
+  The reported `tmux.usageWidth` must stay live — the layout's `px` is only the
+  opening size and `reserveLeft` is the cap.
 - `resizable: false` on the root and `topbar` is what prevents accidental
   height/width drags. The `body` row remains resizable for the sidebar.
 - The bar fill rounds to whole pixels; at 1% the fill may be 0 px. The tick

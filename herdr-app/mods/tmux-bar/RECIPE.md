@@ -1,6 +1,8 @@
 # Tmux
 
-A Herdr layout that looks like the tmux setup in `tmux/tmux.conf`: a single 44 px bar at the top with only the window list, centred in the whole bar (`status-justify absolute-centre`), small rounded panes separated by thin gaps, no pane headers and no buttons, and a left sidebar holding only the shipped **Agents** pane, hidden until you press `Ctrl+Space`, `e`. Tabs are name-only (an unnamed tab shows its number), the active one filled with the theme's accent colour, and an agent dot after the name. Every colour comes from `theme()`, so picking another theme (or writing `themes/<name>.json` later) restyles the bar and terminals together.
+A Herdr layout that looks like the tmux setup in `tmux/tmux.conf`: a single 44 px bar at the top with only the window list, centred in the whole bar (`status-justify absolute-centre`), small rounded panes separated by thin gaps, no pane headers and no buttons, and a left sidebar holding only the shipped **Agents** pane, hidden until you press `Ctrl+Space`, `e`. Tabs are name-only (an unnamed tab shows its number), the active one filled with the theme's accent colour, with a working agent's spinner before the name and a blocked/done dot after it. Every colour comes from `theme()`, so picking another theme (or writing `themes/<name>.json` later) restyles the bar and terminals together.
+
+The tab strip has priority: as the window narrows, the usage block on the right shrinks first; the tabs keep their natural width and only their labels truncate once the usage block is gone and there is no room left.
 
 ![Tmux](preview.png)
 
@@ -9,16 +11,16 @@ A Herdr layout that looks like the tmux setup in `tmux/tmux.conf`: a single 44 p
 The window, top to bottom:
 
 - **Tab bar**, 44 px, background `t.background` — the same colour as the terminals. Below it the pane area sits on the theme's `canvas`, so the bar reads as one strip and the panes as cards on a darker surface, like the default layout.
-  - Items are centred: a `flex_1` spacer, the tab group, another `flex_1` spacer. With one tab, or many, the group sits in the middle of the whole window, not after a left cluster.
+  - Items are centred: a spacer as wide as the usage block, a `flex_1` spacer, the tab group, another `flex_1` spacer. With one tab, or many, the group sits in the middle of the whole window, not after a left cluster. The group takes its natural width; it shrinks only when the usage block has already gone to zero.
   - Each tab item is full bar height as the click target; its content is a square block with `mx(4)`, `px(6)`, `py(2)`, `gap(6)`, 13 px text: its name only (`c.name`; a tab nobody named shows its number, like `#I` with an empty `#W`). That leaves 11 px above and below the 22 px block, 4 px between the block and the divider, and 6 px inside the block before the text.
   - Active tab: `t.accent` block, `t.accent_foreground`, bold — the tmux current-window fill, inset from the bar edges and divider.
   - Inactive tab: `t.foreground`; `t.hover` on the block.
   - Between items, a 1 px × 14 px `t.dim` divider, centred with 15 px above and below in the 44 px bar (the tab text is 13 px).
-  - Status after the name: a 11 px spinner (`mods/workspace-chrome/spinner.svg`) in `t.working` while an agent works; a 6 px round dot in `t.blocked` or `t.done` otherwise. Idle and agentless tabs show nothing.
+  - Status marks: an 11 px spinner (`mods/workspace-chrome/spinner.svg`) in `t.working` before the name while an agent works; a 6 px round dot in `t.blocked` or `t.done` after the name otherwise. Idle and agentless tabs show nothing.
 - **Panes** below the bar are small rounded cards: 1 px frame in `t.border`, the focused pane's frame in `t.dim`, `radius: 6`, and a 4 px gap between them in both directions, so the theme's `canvas` shows through as a thin line of space. The gap applies between panes, not around the outside of the window; a tab with one pane is still a card (`lone: true`). No pane header: no path, process, split/zoom/close buttons.
 - **Sidebar**, hidden at first and placed *below* the tab bar (so the bar keeps the full window width and the macOS window buttons never sit over the list): 268 px wide, `min: 44`, `max: 480`, `t.chrome` background, a 1 px `t.border` divider from the panes. It holds one block, the shipped `agents` mod, which draws its own `Agents` heading, sort button, status groups and scrollable rows exactly as in Herdr's default layout — just without the spaces list or the footer. Narrow it under 160 px and the shipped mod switches to its numeric rail.
 - Terminal text is inset 4 px vertically and 6 px horizontally (`terminal_padding`).
-- On macOS the system window buttons are drawn over the bar at `traffic_lights: [16, 16]`; the bar's left spacer keeps at least 70 px so tabs never slide under them. The system title bar is hidden (`titlebar: "none"`) because the bar is the title bar.
+- On macOS the system window buttons are drawn over the bar at `traffic_lights: [16, 16]`. The tab group is centred and keeps priority over the usage block, so at extreme widths it can reach the buttons; the system title bar is hidden (`titlebar: "none"`) because the bar is the title bar.
 
 Nothing else: no spaces list, no status bar, no Files/Changes panel, no `+` menu, no palette button, no window buttons. The sidebar is off by default; nothing appears on the left until you toggle it.
 
@@ -29,25 +31,27 @@ Nothing else: no spaces list, no status bar, no Files/Changes panel, no `+` menu
 - **New tab / split / zoom / close pane**: the existing keys in `keys.json` (`cmd-t`, `cmd-d`, `cmd-shift-d`, `cmd-shift-enter`, `cmd-shift-w`) and the tmux-prefix panel (`Ctrl+Space`, then `c`, `%`, `:`, `x`, `z`). The bar deliberately has no `+`.
 - **Spaces**: not in the bar. `ctrl-1`…`ctrl-9`, `cmd-alt-[` / `cmd-alt-]`, and the spaces picker (`Ctrl+Space`, `s`) still work.
 - **Sidebar**: `Ctrl+Space`, then `e` runs `layout.toggle {id: "sidebar"}` (a binding in `mods/tmux-prefix/main.js`). It starts hidden (`hidden: true` in the layout); showing it splits 268 px off the left of the pane area below the bar, and every pane in the tab reflows wider/narrower like any resized window. The shipped `agents` mod fills it, including click-to-focus, pinning, sub-agent folding and the sort menu. The state survives restarts as a layout click; hide it again to get the no-sidebar look back.
-- **Many tabs**: tabs shrink (`flex_shrink(1)`, `min_w(0)`) and their names truncate, so the list stays centred and nothing clips off the edge.
+- **Narrowing the window**: the tab group keeps its natural width and the usage block on the right shrinks, down to 0, so the tabs stay whole. Only after the usage block is gone do the tabs shrink (`flex_shrink(1)`, `min_w(0)`) and their names truncate. The group stays centred on the whole window by reserving the usage block's live width on the left.
 - **Theming**: switching theme (or adding a custom theme) changes the bar with no code edit: accent, foreground, dim, border, background and the three status colours all come from `theme()`. The pane frames use `border` and `dim`; the active tab fill is `accent`.
 
 ## Built from
 
 - `layouts/tmux.json` (Herdr's config home; this repo links it): root `column`, `titlebar: "none"`, `traffic_lights: [16, 16]`, `background: "canvas"`, `gap: 0`, `resizable: false`, `terminal_padding: [4, 6]`, `preview: "mods/tmux-bar/preview.png"`.
   - child `topbar`: `row`, `size: {px: 44}`, `resizable: false`, `window_drag: true`, `background: "background"`.
-    - child `tabs`: `block`, `size: {weight: 1}`, `content: {mod: "tmux-bar", props: {reserveLeft: 580}}`.
-    - child `usage`: `block`, `size: {px: 580}`, `content: {mod: "provider-usage"}`.
+    - child `tabs`: `block`, `size: {weight: 1}`, `content: {mod: "tmux-bar", props: {reserveLeft: 580}}`. `reserveLeft` is now the cap, not a fixed reservation.
+    - child `usage`: `block`, `size: {px: 580}`, `min: 0`, `max: 580`, `content: {mod: "provider-usage"}`. The tab bar resizes this block as the window narrows.
   - child `body`: `row`, `gap: 0`, `divider: {width: 1, color: "border"}`.
     - child `sidebar`: `column`, `size: {px: 268}`, `min: 44`, `max: 480`, `hidden: true`, `background: "chrome"`, `resizable: false`, holding one `block` `agents` with `content: {mod: "agents"}` (the shipped agents pane).
     - child `main`: `block`, `content: {tab: "active", pane: {gap: 4, radius: 6, lone: true, background: "background", border: {width: 1, color: "border"}, focus: {width: 1, color: "dim"}}}`.
 - `mods/tmux-bar/mod.json`: `{ "place": "none", "title": "Tmux tabs" }`.
 - `mods/tmux-bar/main.js`:
-  - `gpui-kit`: `View`, `div`, `svg`; `gpui-base`: `h_flex`; `herdr`: `spaces`, `run`, `theme`, `window`, `openOverlay`, `props`, `settings`.
+  - `gpui-kit`: `View`, `div`, `svg`; `gpui-base`: `h_flex`; `herdr`: `spaces`, `run`, `theme`, `window`, `openOverlay`, `props`, `settings`, `layout`, `shared`.
+  - `usageWidth()` reads `shared("tmux.usageWidth")` (reported by `provider-usage`'s `on_size_change`), with the layout node and `reserveLeft` as fallbacks. `fit()` runs on every size change: it estimates the tab strip's natural width (8 px a character at 13 px, the item's 20 px of margins and padding, its status mark, 1 px dividers, plus an 8 px safety), computes `target = min(580, (windowWidth - tabsNeeded) / 2)`, and calls `layout.resize {id: "usage", px: target}` when it changes.
   - `spaces().find(s => s.active).tabs` (`TabInfo`: `name`, `active`, `status`); `window()` for `platform`, `titlebar`, `fullscreen`.
   - Commands: `tab.select {id}`; overlay `menu` with `{tab: "tab", target: {id, space}}`.
   - Shipped art: `mods/workspace-chrome/spinner.svg` 11 px, spinning at 900 ms.
-  - Layout is three children: `div().flex_1()` spacer (min width 70 on macOS with no title bar), the tab group `h_flex().flex_shrink(1).min_w(0)`, `div().flex_1()` spacer. Tab items are `own(h_flex())` with the block content inside, where `own` stops left and right mouse-down propagation so the drag region doesn't swallow clicks.
+  - The bar is: a fixed spacer as wide as the live usage block, a `flex_1()` spacer, the tab group `h_flex().flex_shrink(1).min_w(0)`, a `flex_1()` spacer. That reservation plus the two flex spacers centre the group on the whole window. Tab items are `own(h_flex())` with the block content inside, where `own` stops left and right mouse-down propagation so the drag region doesn't swallow clicks.
+  - `provider-usage` reports its measured width as `setShared("tmux.usageWidth", width)`; the tab bar reserves that live value, because `layout()` carries the file's `px` rather than a resize.
 - No `keys.json` and no `settings.json` change; the layout is selected with `layout.switch {name: "tmux"}` or by cycling (`cmd-shift-l`).
 
 ## Watch out
@@ -65,13 +69,16 @@ Nothing else: no spaces list, no status bar, no Files/Changes panel, no `+` menu
 - **Windows/Linux have no window buttons**: the system title bar is hidden and the bar draws none (macOS supplies traffic lights). Drag the bar or use `cmd-m` / `cmd-q`; there is no on-screen minimize/maximize/close.
 - **Unnamed tabs show their number**, because `TabInfo.name` falls back to the index. That is the tmux look, but it means a brand-new tab is labelled `7` rather than "Terminal".
 - **The screenshot is live content**: `preview.png` was captured from a real three-pane tab in this setup, so it shows this machine's shell prompts and repository folders, not artwork.
-- The tab count is not limited on purpose: past roughly 12 tabs the names truncate to a few characters rather than scrolling. There is no `+` and no wheel-to-switch here; both were left out to keep the bar to the tab part only.
+- **Tab priority is measured, not a flex ratio.** The mod estimates the strip's natural width (8 px a character, item padding, status marks, dividers, 8 px safety) and shrinks the usage block to `(window - tabs) / 2`. The division by two is what keeps the group centred: it needs the usage width on both sides of the window's centre. A font change or extra per-item art means updating the estimate.
+- The usage block can shrink to 0 (`min: 0, max: 580`); `provider-usage` clips from the left and keeps its rightmost content (`justify_end` + `overflow_hidden`). Only below the strip's natural width do the tab labels truncate.
+- The tab count is not limited on purpose: once there is no usage block left and the window is still narrower than the strip, the names truncate rather than scrolling. There is no `+` and no wheel-to-switch here; both were left out to keep the bar to the tab part only.
 
 ## Done when
 
 - `herdr-app check mods/tmux-bar` passes.
 - `herdr-app do layout.switch --name tmux` shows the bar with no sidebar and no pane headers; `herdr-app status` reports `"errors": []`.
-- With 1 tab and with 4 tabs, the group stays centred in the window; resizing the window narrower shrinks/truncates tabs instead of pushing them left or clipping the right edge.
+- With 1 tab and with 4 tabs, the group stays centred in the window. Shrinking the window first shrinks the usage block on the right (at 800 and 600 px the tabs stay whole, the usage becomes compact; at 300 px the tabs are still whole and the usage is nearly gone). Only below the strip's natural width do the tab labels truncate.
+- `provider-usage` writes `tmux.usageWidth` as it resizes; the tabs stay centred at every width because the left reserve tracks it.
 - Splitting a pane (`cmd-d`) leaves a 4 px canvas gap in both directions and rounds every pane's corners; the focused pane's frame turns `dim`; a one-pane tab is a single rounded card.
 - `Ctrl+Space`, `e` shows the agents sidebar (heading, groups, rows, sort button) and hides it again; the pane area reflows and the tab list stays centred. A fresh look at the layout starts with it hidden.
 - Clicking a tab selects it; right-clicking one opens the tab menu and closing it works.

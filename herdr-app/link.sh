@@ -83,6 +83,19 @@ for src in "$repo_dir"/layouts/*.json; do
   link "$src" "$home_dir/layouts/$(basename "$src")"
 done
 
+# Layout previews live under layouts/previews/<name>.png.
+if [ ! -d "$home_dir/layouts/previews" ]; then
+  if [ "$dry_run" = 1 ]; then
+    echo "mkdir   $home_dir/layouts/previews"
+  else
+    mkdir -p "$home_dir/layouts/previews"
+  fi
+fi
+for src in "$repo_dir"/layouts/previews/*.png; do
+  [ -f "$src" ] || continue
+  link "$src" "$home_dir/layouts/previews/$(basename "$src")"
+done
+
 for src in "$repo_dir"/themes/*.json; do
   [ -f "$src" ] || continue
   link "$src" "$home_dir/themes/$(basename "$src")"
@@ -94,7 +107,7 @@ for src in "$repo_dir"/mods/*; do
 done
 
 # Links into this repo whose file is gone (deleted or renamed here).
-for dst in "$home_dir"/*.json "$home_dir"/layouts/*.json "$home_dir"/themes/*.json "$home_dir"/mods/*; do
+for dst in "$home_dir"/*.json "$home_dir"/layouts/*.json "$home_dir"/layouts/previews/*.png "$home_dir"/themes/*.json "$home_dir"/mods/*; do
   [ -L "$dst" ] || continue
   target=$(readlink "$dst")
   case $target in

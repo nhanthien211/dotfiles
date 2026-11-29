@@ -1,6 +1,6 @@
 # Tmux prefix
 
-Press **Ctrl+Space** and a which-key panel opens at the bottom of the window, listing the keys that can follow; press one and it runs that Herdr command. It is a prefix, not a mode: no toggle, nothing changes until you press the next key, and Escape (or an unbound key) closes it. Repeatable actions keep the panel open for 500 ms so `Ctrl+Space j l` moves twice.
+Press **Ctrl+Space** and a which-key panel opens at the bottom of the window, listing the keys that can follow; press one and it runs that Herdr command. It is a prefix, not a mode: no toggle, nothing changes until you press the next key, and Escape (or an unbound key) closes it. Repeatable actions keep the panel open for 500 ms so `Ctrl+Space → →` moves twice.
 
 ![Tmux prefix](preview.png)
 
@@ -11,7 +11,9 @@ A single rounded panel, half the window wide (the overlay is `width: 0.5`), cent
 - **Title row**, 18 px content height: `Ctrl+Space` in 12 px bold `t.accent`; then an 11 px state word — `waiting for a key` in `t.muted`, or `Repeat · 500 ms` in `t.foreground` while the repeat window is open; then a spacer; then 10.5 px `t.dim` on the right: `Esc cancel · ^Space literal · ↻ repeats`.
 - **Four columns** (`COLUMNS = 4`), filled top to bottom, each row 17 px with a 6 px gap: the key in 18 px bold `t.accent` (`←` `↓` `↑` `→` for the arrow keys, everything else literal), the label in `t.foreground`, and a right-aligned `↻` (8 px, 9.5 px `t.dim`) on repeatable rows.
 - **Footer**, 10 px `t.dim`: `0–9 tabs (0 = 10) · arrows focus · ? all bindings`; after `?` it reads `? fewer bindings`.
-- Short list (17 rows): `c % : x n p h j k l J K s w e z d`. `?` switches to the full list (31 rows) which adds the four arrow rows and `0`–`9`.
+- Short list (15 rows): `c % : x n p J K s w l t e z d`. `?` switches to the full list (29 rows) which adds the four arrow rows and `0`–`9`. Focus moves with the arrow rows only; the vim `h j k l` keys are deliberately not bound.
+- `l` is `Layouts` (`mod.open {name: "layout-picker"}`): a two-column popup listing the layouts with their previews.
+- `t` is `Themes` (`mod.open {name: "theme-picker"}`): the same two-column popup for themes, with a color preview.
 - `e` is `Toggle sidebar` (`layout.toggle {id: "sidebar"}`): in the `tmux` layout it shows or hides the agents sidebar.
 
 ## How it behaves
@@ -48,7 +50,9 @@ A single rounded panel, half the window wide (the overlay is `width: 0.5`), cent
 - `herdr-app check mods/tmux-prefix` passes.
 - `Ctrl+Space` opens the panel at the bottom, half the window wide, and pressing `c` creates a tab immediately; a long pause leaves the panel open.
 - `Ctrl+Space e` shows/hides the agents sidebar in the `tmux` layout (and Herdr's sidebar in `main`, same node id), then the panel closes.
-- `Ctrl+Space j j k` moves focus two panes forward then one back, and the panel closes ~500 ms after the last key.
-- `?` shows 30 rows including arrows and `0`–`9`, and stops the repeat timeout; Escape closes without typing.
+- `Ctrl+Space → → ←` moves focus two panes forward then one back, and the panel closes ~500 ms after the last key. `Ctrl+Space h` does nothing (the vim keys are unbound).
+- `Ctrl+Space l` opens the layout picker; ↑/↓ move, Enter switches layout, Esc closes it.
+- `Ctrl+Space t` opens the theme picker; ↑/↓ move, Enter applies, Esc closes it.
+- `?` shows all 29 rows including arrows and `0`–`9`, and stops the repeat timeout; Escape closes without typing.
 - `Ctrl+Space Ctrl+Space` types a literal prefix in the focused terminal.
 - The screenshot `preview.png` matches the panel described above.

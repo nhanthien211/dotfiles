@@ -72,6 +72,7 @@ export default class SpacesPicker extends View {
     this.scroll = ScrollHandle.new();
     this.handle = cx.focus_handle();
     this.handle.focus();
+    cx.timer.after(100, () => this.handle.focus());
     // Show nothing until every space's worktree fact is known, so the panel
     // never animates from a flat list into the nested one.
     this.ready = spaces().every((s) => gitKey(s) in GIT);
@@ -204,7 +205,22 @@ export default class SpacesPicker extends View {
     const tabs = focus?.tabs ?? [];
     const byTab = this.agentsByTab();
 
-    const label = (text) => div().h(16).text_size(11).font_semibold().text_color(t.dim).truncate().child(text);
+    // A telescope-style pane: side and bottom borders, and a filled title badge
+    // centered over a gap in the top border, in the theme's accent color.
+    const pane = (title, body, width = null) => v_flex()
+      .min_h(0)
+      .when(width != null, (el) => el.w(width).flex_none())
+      .when(width == null, (el) => el.flex_1())
+      .border_l(1).border_r(1).border_b(1)
+      .border_color(t.border)
+      .child(
+        h_flex().h(1).flex_none().items_start()
+          .child(div().flex_1().h(1).bg(t.border))
+          .child(div().h(16).mt(-8).px(6).rounded(3).bg(t.accent).text_size(11).font_semibold().text_color(t.accent_foreground).child(title))
+          .child(div().flex_1().h(1).bg(t.border)),
+      )
+      .child(div().h(8).flex_none())
+      .child(body);
 
     // The jump letter: outlined in the same accent the focused pane's border
     // uses, so a theme or layout changes it in one place.
@@ -287,13 +303,8 @@ export default class SpacesPicker extends View {
       .id("spaces-picker")
       .track_focus(this.handle)
       .opacity(this.ready ? 1 : 0)
-      .w_full()
-      .min_h(0)
-      .p(16)
-      .gap(10)
-      .rounded(12)
-      .border_1()
-      .border_color(t.border)
+      .size_full()
+      .p(10)
       .bg(t.popover)
       .text_size(13)
       .on_key_down((e, cx) => {
@@ -310,32 +321,28 @@ export default class SpacesPicker extends View {
         cx.stop_propagation();
       })
       .child(
-        h_flex().items_center()
-          .child(div().flex_1().text_size(15).font_semibold().text_color(t.foreground).child("Switch spaces"))
+        h_flex().flex_1().min_h(0).gap(8)
           .child(
-            div().id("spk-esc").px(6).py(2).rounded(5).text_size(11).text_color(t.dim).cursor_pointer()
-              .hover((s) => s.bg(t.hover).text_color(t.foreground))
-              .on_click(() => this.close()).child("Esc"),
-          ),
-      )
-      .child(
-        h_flex().h(332).min_h(0).gap(12)
-          .child(
-            v_flex().w(300).flex_none().min_h(0).gap(6).p(8).rounded(9).border_1().border_color(t.border)
-              .child(label(rows.length ? `Spaces · ${rows.length}` : "Spaces"))
-              .child(
+            pane(
+              "Spaces",
+              v_flex().flex_1().min_h(0).px(4).overflow_y_scrollbar().track_scroll(this.scroll).children(
                 rows.length
-                  ? v_flex().h(294).min_h(0).overflow_y_scrollbar().track_scroll(this.scroll).children(rows.map(spaceRow))
-                  : v_flex().h(294).items_center().justify_center()
-                      .child(div().text_size(12).text_color(t.dim).child("No spaces")),
+                  ? rows.map(spaceRow)
+                  : [div().px(9).py(4).text_size(12).text_color(t.dim).child("No spaces")],
               ),
+              300,
+            ).h_full(),
           )
           .child(
-            v_flex().flex_1().min_w(0).min_h(0).gap(6).p(8).rounded(9).border_1().border_color(t.border)
-              .child(label("Tabs"))
-              .child(v_flex().h(294).min_h(0).overflow_y_scrollbar().children(tabs.map(tabRow))),
+            pane(
+              "Tabs",
+              v_flex().flex_1().min_h(0).px(4).overflow_y_scrollbar().children(
+                tabs.length
+                  ? tabs.map(tabRow)
+                  : [div().px(9).py(4).text_size(12).text_color(t.dim).child("No tabs")],
+              ),
+            ).flex_1().h_full().min_w(0),
           ),
-      )
-      .child(div().text_size(11).text_color(t.dim).child("↑↓ move · Enter switch · press a space's letter to jump · hover shows tabs · click a tab to open it"));
+      );
   }
 }

@@ -17,7 +17,7 @@
 // The view reads those files and runs sqlite3/sh/opencode; it never writes files.
 
 import { View } from "gpui-kit";
-import { checking, openOverlay, props, theme, window as win } from "herdr";
+import { checking, openOverlay, props, setShared, settings, theme, window as win } from "herdr";
 import { detectActive } from "./lib/active.js";
 import { readAll } from "./lib/data.js";
 import { MOD } from "./lib/mod.js";
@@ -121,6 +121,16 @@ export default class ProviderUsage extends View {
       this.active = ids;
       this.load(cx);
     }
-    return bar(t, this.active, this.data, now, (id) => this.openDetail(id));
+    return bar(t, this.active, this.data, now, (id) => this.openDetail(id))
+      // The tmux tab bar reserves this block's real width to keep the tabs centred
+      // on the window while the usage shrinks to give them room.
+      .on_size_change((size, cx) => {
+        const zoom = Number(settings().zoom ?? 1) || 1;
+        const width = Math.round(size.width / zoom);
+        if (width !== this.usageWidth) {
+          this.usageWidth = width;
+          setShared("tmux.usageWidth", width);
+        }
+      });
   }
 }
