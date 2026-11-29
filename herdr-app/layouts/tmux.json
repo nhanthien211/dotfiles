@@ -2,19 +2,53 @@
   "id": "root",
   "type": "column",
   "titlebar": "none",
-  "traffic_lights": [16, 9],
+  "traffic_lights": [
+    16,
+    16
+  ],
   "theme": "catppuccin-mocha",
   "background": "canvas",
   "gap": 0,
-  "terminal_padding": [4, 6],
+  "terminal_padding": [
+    4,
+    6
+  ],
   "preview": "mods/tmux-bar/preview.png",
   "children": [
     {
-      "id": "tabs",
-      "type": "block",
-      "size": { "px": 30 },
+      "id": "topbar",
+      "type": "row",
+      "size": {
+        "px": 44
+      },
       "window_drag": true,
-      "content": { "mod": "tmux-bar" }
+      "background": "background",
+      "children": [
+        {
+          "id": "tabs",
+          "type": "block",
+          "size": {
+            "weight": 1
+          },
+          "content": {
+            "mod": "tmux-bar",
+            "props": {
+              "reserveLeft": 580
+            }
+          }
+        },
+        {
+          "id": "usage",
+          "type": "block",
+          "size": {
+            "px": 580
+          },
+          "content": {
+            "mod": "provider-usage"
+          }
+        }
+      ],
+      "resizable": false
     },
     {
       "id": "body",
@@ -24,7 +58,9 @@
         {
           "id": "sidebar",
           "type": "column",
-          "size": { "px": 268 },
+          "size": {
+            "px": 268
+          },
           "min": 44,
           "max": 480,
           "hidden": true,
@@ -35,8 +71,13 @@
               "type": "block",
               "background": "background",
               "radius": 6,
-              "border": { "width": 1, "color": "border" },
-              "content": { "mod": "tmux-agents" }
+              "border": {
+                "width": 1,
+                "color": "border"
+              },
+              "content": {
+                "mod": "tmux-agents"
+              }
             }
           ]
         },
@@ -50,12 +91,19 @@
               "radius": 6,
               "lone": true,
               "background": "background",
-              "border": { "width": 1, "color": "border" },
-              "focus": { "width": 1, "color": "dim" }
+              "border": {
+                "width": 1,
+                "color": "border"
+              },
+              "focus": {
+                "width": 1,
+                "color": "dim"
+              }
             }
           }
         }
       ]
     }
-  ]
+  ],
+  "resizable": false
 }

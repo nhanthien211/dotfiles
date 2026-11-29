@@ -1,6 +1,6 @@
 # Tmux
 
-A Herdr layout that looks like the tmux setup in `tmux/tmux.conf`: a single 30 px bar at the top with only the window list, centred in the whole bar (`status-justify absolute-centre`), small rounded panes separated by thin gaps, no pane headers and no buttons, and a left sidebar holding only the shipped **Agents** pane, hidden until you press `Ctrl+Space`, `e`. Tabs are name-only (an unnamed tab shows its number), the active one filled with the theme's accent colour, and an agent dot after the name. Every colour comes from `theme()`, so picking another theme (or writing `themes/<name>.json` later) restyles the bar and terminals together.
+A Herdr layout that looks like the tmux setup in `tmux/tmux.conf`: a single 44 px bar at the top with only the window list, centred in the whole bar (`status-justify absolute-centre`), small rounded panes separated by thin gaps, no pane headers and no buttons, and a left sidebar holding only the shipped **Agents** pane, hidden until you press `Ctrl+Space`, `e`. Tabs are name-only (an unnamed tab shows its number), the active one filled with the theme's accent colour, and an agent dot after the name. Every colour comes from `theme()`, so picking another theme (or writing `themes/<name>.json` later) restyles the bar and terminals together.
 
 ![Tmux](preview.png)
 
@@ -8,17 +8,17 @@ A Herdr layout that looks like the tmux setup in `tmux/tmux.conf`: a single 30 p
 
 The window, top to bottom:
 
-- **Tab bar**, 30 px, background `t.background` — the same colour as the terminals. Below it the pane area sits on the theme's `canvas`, so the bar reads as one strip and the panes as cards on a darker surface, like the default layout.
+- **Tab bar**, 44 px, background `t.background` — the same colour as the terminals. Below it the pane area sits on the theme's `canvas`, so the bar reads as one strip and the panes as cards on a darker surface, like the default layout.
   - Items are centred: a `flex_1` spacer, the tab group, another `flex_1` spacer. With one tab, or many, the group sits in the middle of the whole window, not after a left cluster.
-  - Each tab is full bar height, `px(10)`, `gap(6)`, 13 px text: its name only (`c.name`; a tab nobody named shows its number, like `#I` with an empty `#W`).
-  - Active tab: background `t.accent`, text `t.accent_foreground`, bold — the tmux current-window fill.
-  - Inactive tab: `t.foreground`, `t.hover` on hover.
-  - Between items, a `│` in `t.dim`.
+  - Each tab item is full bar height as the click target; its content is a square block with `mx(4)`, `px(6)`, `py(2)`, `gap(6)`, 13 px text: its name only (`c.name`; a tab nobody named shows its number, like `#I` with an empty `#W`). That leaves 11 px above and below the 22 px block, 4 px between the block and the divider, and 6 px inside the block before the text.
+  - Active tab: `t.accent` block, `t.accent_foreground`, bold — the tmux current-window fill, inset from the bar edges and divider.
+  - Inactive tab: `t.foreground`; `t.hover` on the block.
+  - Between items, a 1 px × 14 px `t.dim` divider, centred with 15 px above and below in the 44 px bar (the tab text is 13 px).
   - Status after the name: a 11 px spinner (`mods/workspace-chrome/spinner.svg`) in `t.working` while an agent works; a 6 px round dot in `t.blocked` or `t.done` otherwise. Idle and agentless tabs show nothing.
 - **Panes** below the bar are small rounded cards: 1 px frame in `t.border`, the focused pane's frame in `t.dim`, `radius: 6`, and a 4 px gap between them in both directions, so the theme's `canvas` shows through as a thin line of space. The gap applies between panes, not around the outside of the window; a tab with one pane is still a card (`lone: true`). No pane header: no path, process, split/zoom/close buttons.
 - **Sidebar**, hidden at first and placed *below* the tab bar (so the bar keeps the full window width and the macOS window buttons never sit over the list): 268 px wide, `min: 44`, `max: 480`, `t.chrome` background, a 1 px `t.border` divider from the panes. It holds one block, the shipped `agents` mod, which draws its own `Agents` heading, sort button, status groups and scrollable rows exactly as in Herdr's default layout — just without the spaces list or the footer. Narrow it under 160 px and the shipped mod switches to its numeric rail.
 - Terminal text is inset 4 px vertically and 6 px horizontally (`terminal_padding`).
-- On macOS the system window buttons are drawn over the bar at `traffic_lights: [16, 9]`; the bar's left spacer keeps at least 70 px so tabs never slide under them. The system title bar is hidden (`titlebar: "none"`) because the bar is the title bar.
+- On macOS the system window buttons are drawn over the bar at `traffic_lights: [16, 16]`; the bar's left spacer keeps at least 70 px so tabs never slide under them. The system title bar is hidden (`titlebar: "none"`) because the bar is the title bar.
 
 Nothing else: no spaces list, no status bar, no Files/Changes panel, no `+` menu, no palette button, no window buttons. The sidebar is off by default; nothing appears on the left until you toggle it.
 
@@ -34,18 +34,20 @@ Nothing else: no spaces list, no status bar, no Files/Changes panel, no `+` menu
 
 ## Built from
 
-- `layouts/tmux.json` (Herdr's config home; this repo links it): root `column`, `titlebar: "none"`, `traffic_lights: [16, 9]`, `background: "canvas"`, `gap: 0`, `terminal_padding: [4, 6]`, `preview: "mods/tmux-bar/preview.png"`.
-  - child `tabs`: `block`, `size: {px: 30}`, `window_drag: true`, `content: {mod: "tmux-bar"}`.
+- `layouts/tmux.json` (Herdr's config home; this repo links it): root `column`, `titlebar: "none"`, `traffic_lights: [16, 16]`, `background: "canvas"`, `gap: 0`, `resizable: false`, `terminal_padding: [4, 6]`, `preview: "mods/tmux-bar/preview.png"`.
+  - child `topbar`: `row`, `size: {px: 44}`, `resizable: false`, `window_drag: true`, `background: "background"`.
+    - child `tabs`: `block`, `size: {weight: 1}`, `content: {mod: "tmux-bar", props: {reserveLeft: 580}}`.
+    - child `usage`: `block`, `size: {px: 580}`, `content: {mod: "provider-usage"}`.
   - child `body`: `row`, `gap: 0`, `divider: {width: 1, color: "border"}`.
     - child `sidebar`: `column`, `size: {px: 268}`, `min: 44`, `max: 480`, `hidden: true`, `background: "chrome"`, `resizable: false`, holding one `block` `agents` with `content: {mod: "agents"}` (the shipped agents pane).
     - child `main`: `block`, `content: {tab: "active", pane: {gap: 4, radius: 6, lone: true, background: "background", border: {width: 1, color: "border"}, focus: {width: 1, color: "dim"}}}`.
 - `mods/tmux-bar/mod.json`: `{ "place": "none", "title": "Tmux tabs" }`.
 - `mods/tmux-bar/main.js`:
-  - `gpui-kit`: `View`, `div`, `svg`; `gpui-base`: `h_flex`; `herdr`: `spaces`, `run`, `theme`, `window`, `openOverlay`.
+  - `gpui-kit`: `View`, `div`, `svg`; `gpui-base`: `h_flex`; `herdr`: `spaces`, `run`, `theme`, `window`, `openOverlay`, `props`, `settings`.
   - `spaces().find(s => s.active).tabs` (`TabInfo`: `name`, `active`, `status`); `window()` for `platform`, `titlebar`, `fullscreen`.
   - Commands: `tab.select {id}`; overlay `menu` with `{tab: "tab", target: {id, space}}`.
   - Shipped art: `mods/workspace-chrome/spinner.svg` 11 px, spinning at 900 ms.
-  - Layout is three children: `div().flex_1()` spacer (min width 70 on macOS with no title bar), the tab group `h_flex().flex_shrink(1).min_w(0)`, `div().flex_1()` spacer. Tab items are `own(h_flex())`, where `own` stops left and right mouse-down propagation so the drag region doesn't swallow clicks.
+  - Layout is three children: `div().flex_1()` spacer (min width 70 on macOS with no title bar), the tab group `h_flex().flex_shrink(1).min_w(0)`, `div().flex_1()` spacer. Tab items are `own(h_flex())` with the block content inside, where `own` stops left and right mouse-down propagation so the drag region doesn't swallow clicks.
 - No `keys.json` and no `settings.json` change; the layout is selected with `layout.switch {name: "tmux"}` or by cycling (`cmd-shift-l`).
 
 ## Watch out

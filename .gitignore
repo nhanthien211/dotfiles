@@ -2,4 +2,4 @@
 tpm/
 
 # Herdr mods: written by gpui-shell for editor support, never edited
-herdr-app/mods/*/gpui-kit.d.ts
+herdr-app/mods/**/gpui-kit.d.ts

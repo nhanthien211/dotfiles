@@ -1,0 +1,18 @@
+{
+  "place": "none",
+  "size": 30,
+  "overlay": {
+    "width": 360,
+    "height": 300
+  },
+  "palette": [
+    {
+      "title": "Provider usage",
+      "command": "mod.open",
+      "args": {
+        "name": "provider-usage"
+      },
+      "words": "claude codex opencode limits"
+    }
+  ]
+}
