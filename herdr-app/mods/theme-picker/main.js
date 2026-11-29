@@ -6,7 +6,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
-import { closeOverlay, props, run, theme, themes } from "herdr";
+import { checking, closeOverlay, props, run, theme, themes } from "herdr";
 
 // The colors that name a theme: if these match, the theme is the shown one.
 const ID = ["background", "foreground", "accent", "chrome", "canvas", "border", "selection"];
@@ -27,6 +27,8 @@ export default class ThemePicker extends View {
       this.revealed = null;
       cx.notify();
     });
+    // `herdr-app check` runs init for real: no focus timer there.
+    if (checking()) return;
     this.input.focus();
     cx.timer.after(100, () => this.input.focus());
   }
@@ -221,7 +223,7 @@ export default class ThemePicker extends View {
         h_flex().flex_1().min_h(0).gap(8)
           // Left side: the search box and the results box, one above the other.
           .child(
-            v_flex().w(290).flex_none().h_full().min_h(0).gap(12)
+            v_flex().w(280).flex_none().h_full().min_h(0).gap(12)
               .child(pane("Themes", search, 48))
               .child(pane("Results", results)),
           )

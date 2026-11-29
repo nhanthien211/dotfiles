@@ -9,8 +9,7 @@ Press **Ctrl+Space** and a which-key panel opens at the bottom of the window, li
 A single rounded panel, half the window wide (the overlay is `width: 0.5`), centred horizontally, its bottom edge 100 px above the window's bottom — about 34 px above the status bar. It is drawn by the mod (`frame: "none"` on the overlay, `p(12)`, `gap(6)`, `rounded(10)`, 1 px `border` in `t.border`, `t.popover` background, 11.5 px text).
 
 - **Title row**, 18 px content height: `Ctrl+Space` in 12 px bold `t.accent`; then an 11 px state word — `waiting for a key` in `t.muted`, or `Repeat · 500 ms` in `t.foreground` while the repeat window is open; then a spacer; then 10.5 px `t.dim` on the right: `Esc cancel · ^Space literal · ↻ repeats`.
-- **Four columns** (`COLUMNS = 4`), filled top to bottom, each row 17 px with a 6 px gap: the key in 18 px bold `t.accent` (`←` `↓` `↑` `→` for the arrow keys, everything else literal), the label in `t.foreground`, and a right-aligned `↻` (8 px, 9.5 px `t.dim`) on repeatable rows.
-- **Footer**, 10 px `t.dim`: `0–9 tabs (0 = 10) · arrows focus · ? all bindings`; after `?` it reads `? fewer bindings`.
+- **Four columns** (`COLUMNS = 4`), filled top to bottom, each row 17 px with a 6 px gap: the key in 18 px bold `t.accent` (`←` `↓` `↑` `→` for the arrow keys, everything else literal), the label in `t.foreground`, and a right-aligned `↻` (8 px, 9.5 px `t.dim`) on repeatable rows. There is no footer.
 - Short list (15 rows): `c % : x n p J K s w l t e z d`. `?` switches to the full list (29 rows) which adds the four arrow rows and `0`–`9`. Focus moves with the arrow rows only; the vim `h j k l` keys are deliberately not bound.
 - `l` is `Layouts` (`mod.open {name: "layout-picker"}`): a two-column popup listing the layouts with their previews.
 - `t` is `Themes` (`mod.open {name: "theme-picker"}`): the same two-column popup for themes, with a color preview.
@@ -31,7 +30,7 @@ A single rounded panel, half the window wide (the overlay is `width: 0.5`), cent
 - `mods/tmux-prefix/main.js`:
   - `REPEAT_MS = 500`, `COLUMNS = 4`, `BINDINGS` (each `[key, label, command, args?, repeatable?]`), `GLYPH` for arrows, `columns(items)` (top-to-bottom columns), `forwardKey(e, key)`.
   - `herdr`: `closeOverlay`, `focused`, `hc`, `nextCommand`, `openOverlay`, `props`, `run`, `theme`; `gpui-kit`: `View`, `div`; `gpui-base`: `v_flex`, `h_flex`.
-  - A `cx.spawn` loop awaits `nextCommand()` forever: the `mod:tmux-prefix` Ctrl+Space binding arrives there and calls `send("ctrl+space")`.
+  - A `cx.spawn` loop awaits `nextCommand()` forever: the `mod:tmux-prefix` Ctrl+Space binding arrives there and calls `send("ctrl+space")`. During `herdr-app check` it returns before focusing or starting that loop.
   - Commands: `tab.new`, `tab.next`, `tab.prev`, `tab.select {index}`, `pane.split {direction}`, `pane.close`, `pane.go {direction}`, `pane.zoom`, `space.next`, `space.prev`, `layout.toggle {id}`, `window.minimize`, `mod.open {name}`.
   - Sends literal keys with `hc(["keys", <terminal>, <key>])`.
 - `keys.json` (this repo): `global.ctrl-space` and `terminal.ctrl-space` → `mod.open:tmux-prefix`; `mod:tmux-prefix.ctrl-space` → `tmux-prefix.send-prefix`. No `keys.json` ships in the mod folder.

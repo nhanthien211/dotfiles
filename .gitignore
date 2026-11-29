@@ -3,3 +3,6 @@ tpm/
 
 # Herdr mods: written by gpui-shell for editor support, never edited
 herdr-app/mods/**/gpui-kit.d.ts
+
+# The repo's own Herdr mod conventions; the app's generated AGENTS.md stays out.
+!herdr-app/AGENTS.md

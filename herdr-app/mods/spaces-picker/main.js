@@ -9,9 +9,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { agents, exec, panes, spaces, run, theme, props, closeOverlay, shared, setShared } from "herdr";
-
-const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
+import { agents, checking, exec, panes, spaces, run, theme, props, closeOverlay, shared, setShared } from "herdr";
 
 // Space colors, kept by space id in shared "space.colors": the same rule the
 // shipped picker and spaces mods use, so a space keeps one color everywhere.
@@ -33,7 +31,7 @@ function spaceColors() {
 function spaceColor(t, p) {
   if (p.name === "~") return t.dim;
   const c = spaceColors()[p.id] ?? PROJECT_COLORS[0];
-  return c.startsWith("#") ? c : (MARK[c] ?? t[c]);
+  return c.startsWith("#") ? c : (t[c] ?? t.dim);
 }
 
 // Jump letters: all of a–z first, then A–Z only once lowercase runs out;
@@ -71,11 +69,16 @@ export default class SpacesPicker extends View {
     this.revealed = null;
     this.scroll = ScrollHandle.new();
     this.handle = cx.focus_handle();
-    this.handle.focus();
-    cx.timer.after(100, () => this.handle.focus());
     // Show nothing until every space's worktree fact is known, so the panel
     // never animates from a flat list into the nested one.
     this.ready = spaces().every((s) => gitKey(s) in GIT);
+    // `herdr-app check` runs init for real: no focus timer or git calls there.
+    if (checking()) {
+      this.ready = true;
+      return;
+    }
+    this.handle.focus();
+    cx.timer.after(100, () => this.handle.focus());
     if (!this.ready) cx.spawn(async (cx) => this.loadGit(cx));
   }
 
@@ -246,8 +249,8 @@ export default class SpacesPicker extends View {
         .rounded(7)
         .items_center()
         .cursor_pointer()
-        .when(on, (el) => el.bg(t.hover))
-        .when(!on && hot, (el) => el.bg(t.raised))
+        .when(on, (el) => el.bg(t.selected))
+        .when(!on && hot, (el) => el.bg(t.hover))
         .hover((s) => s.bg(t.hover))
         .on_hover((hovered, cx) => {
           const next = hovered ? p.id : this.hover === p.id ? null : this.hover;

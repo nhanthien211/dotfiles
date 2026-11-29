@@ -9,7 +9,7 @@
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { closeOverlay, focused, hc, nextCommand, openOverlay, props, run, theme } from "herdr";
+import { checking, closeOverlay, focused, hc, nextCommand, openOverlay, props, run, theme } from "herdr";
 
 const REPEAT_MS = 500;
 const COLUMNS = 4;
@@ -28,6 +28,7 @@ const BINDINGS = [
   ["J", "Next space", "space.next", {}, true],
   ["K", "Previous space", "space.prev", {}, true],
   ["s", "Spaces picker", "mod.open", { name: "spaces-picker" }],
+  ["o", "Open with", "mod.open", { name: "open-with" }],
   ["w", "Worktree flow", "mod.open", { name: "worktree-flow" }],
   ["l", "Layouts", "mod.open", { name: "layout-picker" }],
   ["t", "Themes", "mod.open", { name: "theme-picker" }],
@@ -77,10 +78,12 @@ export default class TmuxPrefix extends View {
     this.opening = false;
     this.closed = false;
     this.handle = cx.focus_handle();
-    this.handle.focus();
     this.repeat = false;
     this.generation = 0;
     this.all = props()?.all === true;
+    // `herdr-app check` runs init for real: no focus or command loop there.
+    if (checking()) return;
+    this.handle.focus();
     // The mod-specific key binding beats the global opener while we're open.
     cx.spawn(async (cx) => {
       for (;;) {
@@ -215,10 +218,6 @@ export default class TmuxPrefix extends View {
             ),
           ),
         ),
-      )
-      .child(
-        div().text_size(10).text_color(t.dim)
-          .child(`0–9 tabs (0 = 10) · arrows focus · ? ${this.all ? "fewer bindings" : "all bindings"}`),
       );
   }
 

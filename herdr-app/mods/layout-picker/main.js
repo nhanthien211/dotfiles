@@ -8,7 +8,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import * as fs from "fs/promises";
-import { appHome, closeOverlay, layouts, props, readTextFile, run, shared, theme } from "herdr";
+import { appHome, checking, closeOverlay, layouts, props, readTextFile, run, shared, theme } from "herdr";
 
 // Herdr titles its shipped layouts; layouts() only gives the file names.
 const TITLES = { main: "Herdr", terminals: "Terminals", win98: "Herdr 98" };
@@ -29,12 +29,17 @@ export default class LayoutPicker extends View {
       this.at = 0;
       cx.notify();
     });
+    // `herdr-app check` runs init for real: no focus timer or preview reads there.
+    if (checking()) {
+      this.loaded = true;
+      return;
+    }
     this.input.focus();
     cx.timer.after(100, () => this.input.focus());
     // The preview path lives in each layout file; read them once when the popup opens.
     cx.spawn(async (cx) => {
       const found = {};
-      const home = appHome().replace(/\/+$/, "");
+      const home = appHome().replace(/[\\/]+$/, "");
       // Shipped layouts (main, terminals) are rewritten by Herdr, so their
       // previews live apart from the layout files: layouts/previews/<name>.png.
       let files = [];
@@ -178,7 +183,7 @@ export default class LayoutPicker extends View {
         h_flex().flex_1().min_h(0).gap(8)
           // Left side: the search box and the results box, one above the other.
           .child(
-            v_flex().w(260).flex_none().h_full().min_h(0).gap(12)
+            v_flex().w(280).flex_none().h_full().min_h(0).gap(12)
               .child(pane("Layouts", search, 48))
               .child(pane("Results", results)),
           )

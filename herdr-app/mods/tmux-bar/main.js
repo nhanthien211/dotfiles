@@ -7,7 +7,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { spaces, run, theme, window as win, openOverlay, props, settings, layout, shared } from "herdr";
+import { spaces, run, theme, openOverlay, props, settings, layout, shared } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -58,7 +58,6 @@ export default class TmuxBar extends View {
     const t = theme();
     const space = spaces().find((s) => s.active);
     if (!space) return div();
-    const w = win() ?? {};
 
     // The natural width the tab strip needs: 8 px a character at 13 px, the item's
     // 20 px of margins and padding, its status mark, and 1 px dividers. The extra

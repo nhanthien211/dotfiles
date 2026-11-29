@@ -218,3 +218,57 @@ OpenCode is its mark via Simple Icons (CC0). See `LICENSES.md` and
 - With Codex, its newest session's 5h/7d limits show; no session shows the
   Codex note.
 - No provider in the space leaves a dim `—`; no errors in `herdr-app status`.
+
+## Windows / cross-platform follow-up
+
+The mod is written for macOS/Linux today. If it is used on Windows, read
+`window()?.platform` and branch the data layer; the bar and card UI are
+platform-neutral. Keep the `checking()` guard and the 30 s visible-window poll.
+
+### Paths
+
+- `lib/data.js:23-24` reads Claude from `home()/.cache/...`. Windows normally
+  has no `~/.cache`; prefer `%LOCALAPPDATA%\herdr-provider-usage\claude.json`
+  (and optionally `%USERPROFILE%\.cache\...` for Git Bash users). Update
+  `helpers/claude-statusline.sh` — or add a PowerShell equivalent — so the
+  writer and reader agree on the same location.
+- `lib/data.js:187` reads `home()/.local/share/opencode/auth.json`; on Windows
+  the OpenCode data is usually under `%LOCALAPPDATA%\opencode` or
+  `%APPDATA%\opencode`. Add both candidates.
+- `lib/data.js:209` looks for `home()/.opencode/bin/opencode`; on Windows the
+  binary is `opencode.exe` on `PATH` (or under `%LOCALAPPDATA%\Programs`). Use
+  `where`/`Get-Command` plus the Windows install folders.
+- `lib/data.js:148` calls `sqlite3` with the `.local/share` database. Use
+  `sqlite3.exe` (or the bundled SQLite) and the Windows database path; fall
+  back to the `opencode` CLI when the database or tool is absent.
+- `home()` and `CODEX_HOME` can contain `\`. Use a join helper or
+  `path.join`-style behavior instead of string concatenation with `/`.
+
+### Shell probes
+
+- `lib/data.js:82-89` reads Codex with `ls -t`, `stat -f/-c` and `grep` inside
+  `sh -c`. Windows has no `sh`. Replace it with JS:
+  - find the newest session with `fs.readdir`/`fs.stat` under
+    `%CODEX_HOME%` (default `%USERPROFILE%\.codex\sessions`);
+  - read the file with `readTextFile`;
+  - take the last line containing `"rate_limits"` in JS.
+  This also removes the `stat`/`grep` platform difference on macOS/Linux.
+- `lib/data.js:195` reads `$OPENCODE_API_KEY` through `sh -c`. Use
+  `powershell -NoProfile -Command "$env:OPENCODE_API_KEY"` on Windows, or a
+  platform helper; never log the key or put it in a toast.
+- If Codex uses a non-default `CODEX_HOME`, read it with the same platform
+  helper rather than relying on the shell's expansion.
+
+### Other follow-ups from the audit
+
+- `mod.json` declares `360 × 300`, but `main.js:108-109` opens the click card
+  at `340 × popupHeight()`. Opening from the palette and from the bar therefore
+  gives different cards. Use one sizing function; if the palette should show
+  the same card, give `mod.json` a matching default or route both through
+  `openOverlay`.
+- `ui/card.js:93-106` keeps a caption and a
+  `Click outside or Esc to close` + `Refresh` footer. The new AGENTS treats
+  that as a legacy exception. If no-header/footer becomes strict, move
+  `Refresh` inline with the content and drop the footer/caption.
+- The port still needs the platform's file readers and `sqlite3`/`opencode`
+  tools; keep the “No Claude data” and “no key” notes accurate on Windows.

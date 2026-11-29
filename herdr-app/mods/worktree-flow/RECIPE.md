@@ -79,3 +79,69 @@ mods/worktree-flow/
 - Create on a scratch monorepo produces `git sparse-checkout list` equal to the ticked folders, with root files present and unticked folders absent; `.env` is copied, `node_modules` is a symlink to the main checkout, and a lockfile mismatch turns that link into `skip`.
 - A bad base ref fails with a message and leaves no destination folder.
 - Back from Review with an empty Share step lands on Modules/Folders, not back on Review.
+
+## Windows / cross-platform follow-up
+
+The mod is written for macOS/Linux today. If it is used on Windows, fix the
+process and path layer before adding features. Read the platform once with
+`window()?.platform` (`"macos"`, `"windows"`, `"linux"`); keep the git commands
+as they are — `git` itself is cross-platform.
+
+### Shell calls
+
+- `lib/flow.js:11` runs `sh -c` for `exists`, `moduleDirs` and the other small
+  probes. Windows has no `/bin/sh` in the core environment. Replace the probes:
+  - `exists` → `fs.stat`/`readTextFile`, or PowerShell `Test-Path -LiteralPath`.
+  - `moduleDirs` → `git ls-tree` plus a JS check, or PowerShell `Test-Path` for
+    each manifest.
+  - `share.js`'s `kinds` probe (`lib/share.js:9-12`) → `fs.stat`, or PowerShell
+    `Test-Path -PathType Container`.
+- `lib/flow.js:143` and `lib/share.js:55` use `mkdir -p`. Use PowerShell
+  `New-Item -ItemType Directory -Force`, or `cmd /c mkdir`.
+- `lib/share.js:57` uses `ln -sfn`. On Windows use
+  `New-Item -ItemType SymbolicLink` or a directory junction via
+  `cmd /c mklink /J`; symlinks may need Developer Mode or elevation. When link
+  creation fails, fall back to `Copy-Item -Recurse`.
+- `lib/share.js:64` uses `cp -R -p` / `cp -p`. Use
+  `Copy-Item -Recurse -Force` for folders and `Copy-Item -Force` for files,
+  keeping the existing “already exists” guard.
+- Keep `git worktree add|remove|prune`, `sparse-checkout` and `checkout`; they
+  work on Windows.
+
+### Paths
+
+- `lib/flow.js:25-27` detects the main checkout with
+  `.endsWith("/.git")` and `split("/")`. Accept both separators (`/[\\/]/`,
+  `lastIndexOf` of either); the main path may be `C:\repo` or `C:/repo`.
+- `lib/flow.js:50-53` normalizes `\` to `/` and then requires
+  `startsWith("/")`. A Windows absolute path such as `C:\...` or `C:/...`
+  fails. Expand `~` from `home()`, accept drive-letter paths and use a real
+  absolute-path check instead of a leading slash.
+- `lib/flow.js:142` derives the parent with `lastIndexOf("/")`. Use the last
+  `/` or `\`, or a path helper. The same applies to the destination and share
+  paths:
+  - `main.js` `dest()` currently builds `${root}/${repo}/${slug}`.
+  - `lib/share.js:52-54` builds `src`/`dst`/`parent` with `/`.
+  - Git tree entries are POSIX-style, but local filesystem paths need the
+    native separator. Join with one helper and keep display strings separate.
+- Keep `worktrees.directory` exactly as the user wrote it, including
+  `C:\...`; only normalize for display.
+
+### Test matrix when Windows support is added
+
+- A repo under `C:\`, a path with spaces, and a Unicode folder name.
+- A `worktrees.directory` setting using `~\...`, `C:\...`, and a forward-slash
+  Windows path.
+- A linked worktree whose `.git` path ends in `\.git`; the sidebar and this mod
+  must resolve the same main checkout.
+- A share item that is a file and one that is a folder; link succeeds, link is
+  refused (fallback copies), and copy/guard behavior matches.
+- `herdr-app check mods/worktree-flow` and `herdr-app status` stay clean after
+  the port.
+
+### Other follow-up from the audit
+
+- The dialog header (`New worktree`, `Esc`) and bottom action row are a
+  deliberate form/wizard exception to the no-header/footer picker rule. Keep
+  them for a form; if the rule ever becomes global, move the step actions into
+  the body and make the title a pane badge instead.
