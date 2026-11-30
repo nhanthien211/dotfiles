@@ -12,13 +12,22 @@
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
-import { run, props, closeOverlay, theme, spaces, focused, home, checking, pickFolder } from "herdr";
+import { run, props, closeOverlay, theme, spaces, focused, home, checking, settings } from "herdr";
 import * as flow from "./lib/flow.js";
 import * as share from "./lib/share.js";
 import { profiles } from "./profiles/index.js";
 import generic from "./profiles/generic.js";
 
 const SHARE_ORDER = ["link", "copy", "skip"];
+
+// The TUI look uses the terminal's own font; fall back to the shipped mono face.
+function mono() {
+  try {
+    return settings()?.font_family ?? "MesloLGS NF";
+  } catch {
+    return "MesloLGS NF";
+  }
+}
 
 export default class WorktreeFlow extends View {
   init(_props, cx) {
@@ -219,24 +228,6 @@ export default class WorktreeFlow extends View {
     this.scopeOf = chosen.scope ?? null;
     this.rawItems = [...chosen.items, ...generic.items];
     this.items = await share.resolve(this.rawItems, this.repo.main, null);
-  }
-
-  choose(cx) {
-    this.start(cx, async (acx) => {
-      const folder = await pickFolder({ prompt: "Use this repository" });
-      if (!folder) return;
-      this.folder = folder;
-      this.repo = null;
-      this.items = [];
-      this.rawItems = [];
-      this.mono = null;
-      this.detected = null;
-      this.modules = [];
-      this.needs = [];
-      this.autoAdded = [];
-      this.spaceName = "";
-      await this.load(acx);
-    });
   }
 
   // The steps that apply right now.
@@ -714,33 +705,44 @@ export default class WorktreeFlow extends View {
   // ---------- rendering ----------
 
   section(t, text) {
-    return div().text_size(11).font_semibold().text_color(t.dim).child(text);
+    return div().text_size(10).font_semibold().text_color(t.dim).child(text.toUpperCase());
   }
 
+  // A square action button, not a rounded chip.
   button(t, id, label, primary, action, enabled = true) {
     return h_flex()
       .id(id)
-      .h(32)
-      .px(14)
+      .h(20)
+      .px(8)
       .items_center()
       .justify_center()
-      .rounded(8)
-      .border_1()
-      .border_color(primary ? t.solid : t.input)
-      .bg(primary ? t.solid : t.raised)
-      .text_color(primary ? t.solid_foreground : enabled ? t.foreground : t.dim)
-      .text_size(12.5)
+      .bg(primary ? t.accent : t.raised)
+      .text_color(primary ? t.accent_foreground : enabled ? t.foreground : t.dim)
+      .text_size(11)
       .font_medium()
       .cursor_pointer()
-      .when(enabled, (el) => el.hover((s) => s.opacity(0.88)).on_click((_e, cx) => action(cx)))
+      .when(enabled, (el) => el.hover((s) => s.opacity(0.85)).on_click((_e, cx) => action(cx)))
       .child(label);
   }
 
   field(t, label, state, extra) {
-    return v_flex().gap(5)
-      .child(div().text_size(11).text_color(t.dim).child(label))
-      .child(Input.new(state).h(36).px(10).rounded(9).border_1().border_color(t.input).bg(t.background).text_size(12.8).text_color(t.foreground))
-      .when(Boolean(extra), (el) => el.child(extra));
+    return v_flex().gap(4)
+      .child(
+        h_flex().gap(8).items_center()
+          .child(div().w(72).flex_none().text_size(10.5).text_color(t.dim).child(label))
+          .child(
+            Input.new(state)
+              .flex_1()
+              .h(26)
+              .px(8)
+              .border_1()
+              .border_color(t.input)
+              .bg(t.background)
+              .text_size(12.5)
+              .text_color(t.foreground),
+          ),
+      )
+      .when(Boolean(extra), (el) => el.child(div().pl(80).child(extra)));
   }
 
   // Existing refs under a field, filtered by what is typed. ↑↓ highlights,
@@ -752,7 +754,6 @@ export default class WorktreeFlow extends View {
     return v_flex()
       .id(`wt-suggest-${field}`)
       .gap(0)
-      .rounded(8)
       .border_1()
       .border_color(t.border)
       .bg(t.background)
@@ -760,51 +761,40 @@ export default class WorktreeFlow extends View {
         list.map((ref, i) =>
           h_flex()
             .id(`wt-suggest-${field}-${i}`)
-            .h(26)
-            .px(9)
-            .gap(8)
+            .h(22)
+            .px(6)
+            .gap(6)
             .items_center()
             .cursor_pointer()
             .when(i === this.at, (el) => el.bg(t.selected))
             .hover((s) => s.bg(t.hover))
             .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
             .on_click((_e, cx) => this.applySuggestion(field, ref, cx))
-            .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.foreground).child(ref.name))
+            .child(div().w(10).flex_none().text_size(11).text_color(i === this.at ? t.accent : t.dim).child(i === this.at ? "›" : ""))
+            .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.foreground).child(ref.name))
             .when(Boolean(ref.kind) && ref.kind !== "local", (el) => el.child(div().text_size(10).text_color(t.dim).child(ref.kind)))
             .child(div().text_size(10).text_color(t.dim).child(ref.when ?? "")),
         ),
       )
   }
 
-  // One option of a step: a full-width row, so every choice looks the same.
+  // One choice row: a single dense line, inverse when picked, like a TUI menu.
   option(t, id, title, detail, selected, action) {
     return h_flex()
       .id(id)
       .w_full()
-      .min_h(44)
+      .h(24)
       .flex_none()
-      .px(10)
-      .py(6)
-      .gap(10)
+      .px(8)
+      .gap(8)
       .items_center()
-      .rounded(8)
-      .border_1()
-      .border_color(selected ? t.accent : t.border)
-      .bg(selected ? t.raised : t.popover)
+      .when(selected, (el) => el.bg(t.selected))
       .cursor_pointer()
       .hover((s) => s.bg(t.hover))
       .on_click(action)
-      .child(
-        selected
-          ? div().size(14).flex_none().rounded(7).border_1().border_color(t.accent).bg(t.popover)
-              .flex().items_center().justify_center().child(div().size(6).rounded(3).bg(t.accent))
-          : div().size(14).flex_none().rounded(7).border_1().border_color(t.input).bg(t.popover),
-      )
-      .child(
-        v_flex().flex_1().min_w(0).gap(2)
-          .child(div().text_size(13).font_semibold().text_color(t.foreground).child(title))
-          .child(div().text_size(11.5).text_color(t.dim).child(detail)),
-      );
+      .child(div().w(26).flex_none().text_size(12).text_color(selected ? t.accent : t.dim).child(selected ? "(*)" : "( )"))
+      .child(div().flex_none().text_size(12.5).text_color(t.foreground).child(title))
+      .child(div().flex_1().min_w(0).truncate().text_size(10.5).text_color(t.dim).child(detail));
   }
 
   // Tab cycles the two text fields, and on the choice steps moves the
@@ -839,44 +829,25 @@ export default class WorktreeFlow extends View {
 
   renderRepo(t) {
     if (this.loading) {
-      return v_flex().flex_1().items_center().justify_center().child(div().text_size(12).text_color(t.dim).child("Looking for a repository…"));
+      return v_flex().flex_1().items_center().justify_center().child(div().text_size(11.5).text_color(t.dim).child("Looking for a repository…"));
     }
     const r = this.repo;
-    return v_flex().gap(12)
-      .child(this.section(t, "Repository"))
-      .when(!r, (el) =>
-        el.child(
-          v_flex().gap(8)
-            .child(div().text_size(12.5).text_color(t.muted).child("Not a git repository here."))
-            .child(this.button(t, "wt-choose", "Choose folder…", false, (cx) => this.choose(cx)))
-            .child(div().text_size(11).text_color(t.dim).child(this.folder ?? "")),
-        ),
-      )
-      .when(Boolean(r), (el) =>
-        el
-          .child(
-            h_flex().gap(10).items_center()
-              .child(div().text_size(14).font_semibold().text_color(t.foreground).child(r.name))
-              .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.dim).child(r.main))
-              .child(
-                div().id("wt-change").text_size(11).text_color(t.accent).cursor_pointer()
-                  .on_click((_e, cx) => this.choose(cx)).child("Change…"),
-              ),
-          )
-          .when(Boolean(r.linked), (el) =>
-            el.child(div().text_size(11).text_color(t.dim).child("Run from a linked worktree; New worktree starts from the main checkout.")),
-          ),
+    return v_flex().gap(10)
+      .child(
+        h_flex().gap(6).items_center()
+          .child(div().text_size(13).text_color(t.dim).child("Repository:"))
+          .child(div().text_size(13).font_semibold().text_color(r ? t.foreground : t.muted).child(r ? r.name : "not a git repository")),
       )
       .child(this.field(t, "Branch", this.input, this.renderSuggestions(t, "branch")))
       .child(this.field(t, "From", this.baseInput, this.renderSuggestions(t, "base")))
-      .child(div().text_size(11).text_color(t.dim).child(this.dest() ?? "Type a branch name to see the folder."));
+      .child(div().pl(80).text_size(10.5).text_color(t.dim).child(this.dest() ?? "Type a branch name to see the folder."));
   }
 
   renderName(t) {
     return v_flex().gap(10)
       .child(this.section(t, "Space name"))
       .child(this.field(t, "Name", this.spaceInput))
-      .child(div().text_size(11).text_color(t.dim).child("Shown in Herdr. Enter accepts the worktree name."));
+      .child(div().pl(80).text_size(10.5).text_color(t.dim).child("Shown in Herdr."));
   }
 
   renderShape(t) {
@@ -887,15 +858,14 @@ export default class WorktreeFlow extends View {
     return v_flex().gap(10)
       .child(this.section(t, "Is this a monorepo?"))
       .child(
-        v_flex().gap(8)
+        v_flex().gap(2)
           .child(this.option(t, "wt-single", "No · one project", "A normal worktree with the whole tree.", this.mono === false, (_e, cx) => pick(false, cx)))
           .child(this.option(t, "wt-mono", "Yes · several packages", "Check out everything, or only the folders you tick.", this.mono === true, (_e, cx) => pick(true, cx))),
       )
       .child(
-        div().text_size(11).text_color(t.dim)
+        div().text_size(10.5).text_color(t.dim)
           .child(this.detected?.reason ? `Detected: ${this.detected.reason}` : "Nothing monorepo-like found here."),
-      )
-      .child(div().text_size(11).text_color(t.dim).child("↑↓ choose · Enter continues · y / n also work"));
+      );
   }
 
   renderScope(t) {
@@ -906,11 +876,10 @@ export default class WorktreeFlow extends View {
     return v_flex().gap(10)
       .child(this.section(t, "How much should the new worktree check out?"))
       .child(
-        v_flex().gap(8)
+        v_flex().gap(2)
           .child(this.option(t, "wt-all", "Everything", "Like a normal worktree: the whole tree, no sparse-checkout.", this.scope === "all", (_e, cx) => pick("all", cx)))
           .child(this.option(t, "wt-some", "Only some folders", "Sparse-checkout: root files plus the folders you tick.", this.scope === "some", (_e, cx) => pick("some", cx))),
-      )
-      .child(div().text_size(11).text_color(t.dim).child("↑↓ choose · Enter continues · 1 / 2 also work"));
+      );
   }
 
   renderFolders(t) {
@@ -918,13 +887,10 @@ export default class WorktreeFlow extends View {
     const modules = rows.filter((r) => r.kind === "module");
     const folders = rows.filter((r) => r.kind === "folder");
     const needs = new Set(this.needs.map((n) => n.path));
-    const tick = (on) =>
-      div().size(16).flex_none().rounded(4).border_1().border_color(on ? t.accent : t.input)
-        .bg(on ? t.accent : t.popover).flex().items_center().justify_center()
-        .text_size(10).text_color(t.solid_foreground).child(on ? "✓" : "");
+    const tick = (on) => div().w(24).flex_none().text_size(12).text_color(on ? t.accent : t.dim).child(on ? "[x]" : "[ ]");
 
     const heading = (text, first) =>
-      div().pt(first ? 0 : 10).pb(3).px(2).text_size(11).font_semibold().text_color(t.dim).child(text);
+      div().pt(first ? 0 : 8).pb(2).px(2).text_size(10).font_semibold().text_color(t.dim).child(text.toUpperCase());
 
     const row = (r, i) => {
       const here = i === this.rowAt;
@@ -934,45 +900,41 @@ export default class WorktreeFlow extends View {
         return h_flex()
           .id(`wt-module-${module.id}`)
           .w_full()
-          .h(32)
+          .h(22)
           .flex_none()
-          .mx(2)
-          .px(8)
-          .gap(9)
-          .rounded(6)
+          .px(6)
+          .gap(6)
           .items_center()
           .cursor_pointer()
-          .when(here, (el) => el.bg(t.hover))
+          .when(here, (el) => el.bg(t.selected))
           .hover((s) => s.bg(t.hover))
           .on_click((_e, cx) => {
             this.rowAt = i;
             this.toggleModule(module, cx);
           })
           .child(tick(module.on))
-          .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_semibold().text_color(t.foreground).child(module.title))
-          .child(div().text_size(10.5).text_color(t.dim).child(detail));
+          .child(div().flex_1().min_w(0).truncate().text_size(12).font_semibold().text_color(t.foreground).child(module.title))
+          .child(div().text_size(10).text_color(t.dim).child(detail));
       }
       const folder = r.folder;
       const why = needs.has(folder.path);
       return h_flex()
         .id(`wt-folder-${folder.path}`)
         .w_full()
-        .h(30)
+        .h(22)
         .flex_none()
-        .mx(2)
-        .px(8)
-        .gap(9)
-        .rounded(6)
+        .px(6)
+        .gap(6)
         .items_center()
         .cursor_pointer()
-        .when(here, (el) => el.bg(t.hover))
+        .when(here, (el) => el.bg(t.selected))
         .hover((s) => s.bg(t.hover))
         .on_click((_e, cx) => {
           this.rowAt = i;
           this.toggleFolder(folder, cx);
         })
         .child(tick(folder.on))
-        .child(div().flex_1().truncate().text_size(12.5).text_color(t.foreground).child(folder.path))
+        .child(div().flex_1().truncate().text_size(12).text_color(t.foreground).child(folder.path))
         .when(why, (el) => el.child(div().text_size(10).text_color(t.accent).child("needed")))
         .when(!why && folder.module, (el) => el.child(div().text_size(10).text_color(t.dim).child("module")));
     };
@@ -987,24 +949,23 @@ export default class WorktreeFlow extends View {
       folders.forEach((r) => list.push(row(r, rows.indexOf(r))));
     }
 
-    return v_flex().flex_1().min_h(0).gap(8)
+    return v_flex().flex_1().min_h(0).gap(6)
       .child(v_flex().flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.scroll).children(list))
       .when(this.needs.length > 0, (el) =>
         el.child(
-          div().text_size(10.5).text_color(t.dim)
+          div().text_size(10).text_color(t.dim)
             .child(`Needed by this selection, added on Continue: ${this.needs.map((n) => n.path).join(", ")}`),
         ),
-      )
-      .child(div().text_size(11).text_color(t.dim).child("space toggles · a all · n none · Enter continues"));
+      );
   }
 
   renderShare(t) {
-    return v_flex().flex_1().min_h(0).gap(8)
+    return v_flex().flex_1().min_h(0).gap(6)
       .child(
         h_flex().items_center().gap(8)
           .child(this.section(t, "Share from the main checkout"))
           .child(div().flex_1())
-          .child(div().text_size(11).text_color(t.dim).child(`${this.items.filter((i) => i.how !== "skip").length} of ${this.items.length} shared`)),
+          .child(div().text_size(10).text_color(t.dim).child(`${this.items.filter((i) => i.how !== "skip").length} of ${this.items.length} shared`)),
       )
       .child(
         v_flex().flex_1().min_h(0).overflow_y_scrollbar()
@@ -1014,40 +975,37 @@ export default class WorktreeFlow extends View {
               const color = item.how === "skip" ? t.dim : item.how === "link" ? t.accent : t.foreground;
               return h_flex()
                 .id(`wt-share-${item.path}`)
-                .h(34)
+                .h(22)
                 .flex_none()
-                .mx(2)
-                .px(8)
-                .gap(10)
-                .rounded(6)
+                .px(6)
+                .gap(8)
                 .items_center()
                 .cursor_pointer()
-                .when(here, (el) => el.bg(t.hover))
+                .when(here, (el) => el.bg(t.selected))
                 .hover((s) => s.bg(t.hover))
                 .on_click((_e, cx) => {
                   this.shareAt = i;
                   this.cycleShare(i, cx);
                 })
-                .child(div().w(260).flex_none().truncate().text_size(12.5).text_color(t.foreground).child(item.path))
-                .child(div().flex_1().min_w(0).truncate().text_size(10.5).text_color(t.dim).child(item.note || (item.kind === "d" ? "folder" : "file")))
-                .child(div().w(34).flex_none().text_size(11).text_color(color).child(item.how));
+                .child(div().w(240).flex_none().truncate().text_size(11.5).text_color(t.foreground).child(item.path))
+                .child(div().flex_1().min_w(0).truncate().text_size(10).text_color(t.dim).child(item.note || (item.kind === "d" ? "folder" : "file")))
+                .child(div().w(34).flex_none().text_size(10.5).text_color(color).child(item.how));
             }),
           ),
-      )
-      .child(div().text_size(11).text_color(t.dim).child("space cycles link / copy / skip · Enter continues · links point at the main checkout"));
+      );
   }
 
   row(t, label, value) {
     return h_flex().gap(12).items_start()
-      .child(div().w(110).flex_none().text_size(11).text_color(t.dim).child(label))
-      .child(div().flex_1().min_w(0).text_size(12).text_color(t.foreground).child(value));
+      .child(div().w(100).flex_none().text_size(10).text_color(t.dim).child(label.toUpperCase()))
+      .child(div().flex_1().min_w(0).text_size(11.5).text_color(t.foreground).child(value));
   }
 
   renderReview(t) {
     const picked = this.folders.filter((f) => f.on).map((f) => f.path);
     const checkout = !this.mono ? "everything" : this.scope === "all" ? "everything" : `${picked.length} folder${picked.length === 1 ? "" : "s"}`;
     const shared = this.items.filter((i) => i.how !== "skip");
-    return v_flex().flex_1().min_h(0).gap(10).overflow_y_scrollbar()
+    return v_flex().flex_1().min_h(0).gap(6).overflow_y_scrollbar()
       .child(this.section(t, "Ready to create"))
       .child(this.row(t, "Repository", this.repo?.name ?? "—"))
       .child(this.row(t, "Branch", this.branch.trim() || "—"))
@@ -1066,7 +1024,7 @@ export default class WorktreeFlow extends View {
         ),
       )
       .child(this.row(t, "Share", shared.length ? shared.map((i) => `${i.path} (${i.how})`).join("\n") : "nothing"))
-      .child(div().text_size(11).text_color(t.dim).child("Creates the checkout, then a space for it (named as above)."));
+      .child(div().text_size(10.5).text_color(t.dim).child("Creates the checkout, then a space for it (named as above)."));
   }
 
   render() {
@@ -1094,28 +1052,55 @@ export default class WorktreeFlow extends View {
       // A click anywhere in the dialog takes the keyboard back, so arrows never
       // stay in the branch input after a step change.
       .on_mouse_down("left", (_e, cx) => this.handle.focus())
-      .p(18)
-      .gap(12)
-      .bg(t.popover)
+      .bg(t.background)
+      .border_1()
+      .border_color(t.border)
+      .p(16)
+      .font_family(mono())
       .text_color(t.foreground)
-      .text_size(13)
+      .text_size(12.5)
+      // The title is centered on the top border; the step count sits at its right.
       .child(
-        h_flex().items_center().gap(10)
-          .child(div().text_size(15).font_semibold().text_color(t.foreground).child("New worktree"))
-          .child(div().flex_1())
+        h_flex().h(1).flex_none().items_start().relative()
+          .child(div().flex_1().h(1).bg(t.border))
           .child(
-            div().id("wt-esc").px(6).py(2).rounded(5).text_size(11).text_color(t.dim).cursor_pointer()
-              .hover((s) => s.bg(t.hover).text_color(t.foreground))
-              .on_click((_e, cx) => this.close()).child("Esc"),
+            div().h(16).mt(-8).px(8).flex().items_center().bg(t.accent)
+              .text_size(11).font_semibold().text_color(t.accent_foreground)
+              .child("New worktree"),
+          )
+          .child(div().flex_1().h(1).bg(t.border))
+          .child(
+            div().absolute().right(8).top(-8).h(16).px(4).flex().items_center().bg(t.background)
+              .text_size(10).text_color(t.muted).child(`[${at + 1}/${steps.length}]`),
           ),
       )
-      .child(v_flex().flex_1().min_h(0).overflow_hidden().child(body))
-      .when(Boolean(this.error), (el) => el.child(div().text_size(11.5).text_color(t.blocked).child(this.error)))
+      // Body with side borders only; the actions hang on the bottom border.
       .child(
-        v_flex().gap(8)
-          .child(h_flex().justify_end().items_center().child(div().text_size(11.5).text_color(t.muted).child(`[${at + 1}/${steps.length}]`)))
+        v_flex()
+          .flex_1()
+          .min_h(0)
+          .px(12)
+          .pt(10)
+          .pb(10)
+          .gap(8)
+          .border_l(1)
+          .border_r(1)
+          .border_color(t.border)
+          .child(v_flex().flex_1().min_h(0).overflow_hidden().child(body))
+          .when(Boolean(this.error), (el) =>
+            el.child(
+              h_flex().gap(6).items_center()
+                .child(div().text_size(10).font_semibold().text_color(t.blocked).child("!"))
+                .child(div().flex_1().min_w(0).text_size(11).text_color(t.blocked).child(this.error)),
+            ),
+          ),
+      )
+      // The action buttons are centered on the bottom border.
+      .child(
+        h_flex().h(1).flex_none().items_start()
+          .child(div().flex_1().h(1).bg(t.border))
           .child(
-            h_flex().gap(8).justify_end().items_center()
+            h_flex().gap(6).mt(-10).items_center()
               .when(at > 0, (el) => el.child(this.button(t, "wt-back", "Back", false, (cx) => this.back(cx))))
               .child(this.button(t, "wt-cancel", "Cancel", false, (cx) => this.close()))
               .child(
@@ -1128,7 +1113,8 @@ export default class WorktreeFlow extends View {
                   !this.busy && !this.loading,
                 ),
               ),
-          ),
+          )
+          .child(div().flex_1().h(1).bg(t.border)),
       );
   }
 }
