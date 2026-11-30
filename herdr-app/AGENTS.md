@@ -23,7 +23,7 @@ rules are in **Cross-platform is required** below.
 | `theme-picker` | Telescope dialog: search + `Results` left, `Preview` right | centered dialog, `820 × 0.7` |
 | `open-with` | Telescope dialog: search + tool list | centered dialog, `560 × 0.55` |
 | `worktree-flow` | Form / wizard dialog | centered dialog, `720 × 560` |
-| `tmux-prefix` | Which-key panel | popup, `frame: "none"`, width `0.5`, measured into the lower center |
+| `tmux-prefix` | Which-key panel, one telescope pane | half-width popup, `frame: "none"`, centered, 100 px above the bottom |
 | `provider-usage` | Top-bar strip + detail card | strip lives in the top bar; card is a popup, `340` wide, height `150–560` |
 | `tmux-bar` | Top bar: tabs | full width, height comes from the layout |
 | `tmux-agents` | Agents sidebar | full height, width comes from the layout |
@@ -73,8 +73,10 @@ frame and dims the window; the mod draws only the panes inside it.
 - Use fixed `px` only when the content is fixed, as in `worktree-flow`
   (`720 × 560`).
 - A transient menu may use `kind: "popup"` with `width` 220–380 and a fixed or
-  content height. Use `frame: "none"` only when the mod draws its own chrome,
-  as `tmux-prefix` does.
+  content height. A which-key panel may use a half-window popup (`width: 0.5`),
+  centered and 100 px above the bottom; see **Transient panels**. Use
+  `frame: "none"` only when the mod draws its own chrome, as `tmux-prefix`
+  does.
 
 ### Canonical root
 
@@ -225,6 +227,10 @@ This is a rule, not a preference:
 - No footer actions in a picker; the result of `Enter`/click is the action.
 - The only title is the pane badge.
 - Loading, empty and error text belongs inside the results pane.
+- **This applies to every mod-drawn panel, not only pickers.** A
+  `frame: "none"` popup (`tmux-prefix`) uses the same telescope pane: title
+  badge on the top border, content in the body, and no separate title row or
+  key-usage note. Do not give a transient panel its own layout.
 
 `worktree-flow` is the form/wizard exception: it needs step navigation and
 confirmation, so it has a title and a bottom action row. Do not copy that into a
@@ -248,6 +254,27 @@ new cards should avoid it unless the action cannot live inline.
 - Rows are the content; no footer hints, chips or activity bar. `tmux-agents`
   deliberately has none.
 - Use `overflow_y_scrollbar().mode("always")` for lists that must feel stable.
+
+### Transient panels
+
+- `tmux-prefix` is the reference for a mod-drawn transient panel: one telescope
+  pane, a short `Actions` badge on the top border, and the content columns.
+- It is half the window wide, centered, and sits 100 px above the bottom. The
+  visible pane is capped (`max_w(1040)`); a wide screen keeps generous side
+  padding. The root has only top padding for the badge.
+- No separate title row, no status line, no header note, no footer note, no
+  key-usage hint line. If a key needs an explanation, it belongs in the mod's
+  recipe, not the panel.
+- Group keys by relation — `Spaces`, `Tabs`, `Panes`, `Tools` — in that order.
+  Center the column headings, keep them icon-free, and sort each group's rows
+  by key alphabetically. Put a small chevron between the key and the label and
+  use 12.5 px row text.
+- Keep whole groups together. Only drop to fewer columns when the window is too
+  narrow for four readable columns; stack whole groups rather than splitting
+  one.
+- Keep the measured placement (`on_size_change` then reopen, centered and
+  100 px above the bottom) for a `frame: "none"` popup. Do not bind a window
+  action in this panel.
 
 ### Popup detail cards
 
