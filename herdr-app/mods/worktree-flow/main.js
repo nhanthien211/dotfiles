@@ -2,7 +2,8 @@
 // with optional sparse-checkout and per-stack sharing from the main checkout.
 // Opened from the tmux prefix (Ctrl+Space, then w) or with
 // `herdr-app do mod.open --name worktree-flow`. Steps that don't apply (scope,
-// folders, sharing) are skipped, so a plain repo goes repo → shape → review.
+// folders, sharing) are skipped, so a plain repo goes repo → name → shape →
+// review.
 //
 // Stack-specific rules live in profiles: `items` says what to share, and the
 // optional `scope` ({ label, modules, needs }) teaches the folder step which
@@ -42,6 +43,7 @@ export default class WorktreeFlow extends View {
     this.root = null;
     this.branch = "";
     this.base = "";
+    this.spaceName = "";
     this.folder = null;
     this.files = [];
     this.dirs = [];
@@ -57,7 +59,11 @@ export default class WorktreeFlow extends View {
     this.scroll = ScrollHandle.new();
     this.input = InputState.new({ placeholder: "branch name, e.g. feature/login" });
     this.baseInput = InputState.new({ placeholder: "HEAD (default) — a branch, tag or commit" });
+    this.spaceInput = InputState.new({ placeholder: "space name shown in Herdr" });
     this.input.on("change", (_e, cx) => {
+      // A space name still equal to the old worktree name is a default, so let
+      // a changed branch re-derive it; a custom name is kept.
+      if (this.spaceName === this.branch) this.spaceName = "";
       this.branch = this.input.value();
       this.error = "";
       this.at = -1;
@@ -89,6 +95,17 @@ export default class WorktreeFlow extends View {
     this.baseInput.on("blur", (_e, cx) => {
       if (this.editingField === "base") this.editingField = null;
       cx.notify();
+    });
+    this.spaceInput.on("change", (_e, cx) => {
+      this.spaceName = this.spaceInput.value();
+      this.error = "";
+      cx.notify();
+    });
+    this.spaceInput.on("submit", (_e, cx) => this.next(cx));
+    // Selecting on focus means the first typed character replaces the prefill
+    // even when the field is clicked rather than reached with the keyboard.
+    this.spaceInput.on("focus", (_e, _cx) => {
+      this.spaceInput.set_selected_range({ start: 0, end: this.spaceInput.value().length });
     });
 
     this.handle.focus();
@@ -217,13 +234,14 @@ export default class WorktreeFlow extends View {
       this.modules = [];
       this.needs = [];
       this.autoAdded = [];
+      this.spaceName = "";
       await this.load(acx);
     });
   }
 
   // The steps that apply right now.
   steps() {
-    const list = ["repo", "shape"];
+    const list = ["repo", "name", "shape"];
     if (this.mono) {
       list.push("scope");
       if (this.scope === "some") list.push("folders");
@@ -291,7 +309,17 @@ export default class WorktreeFlow extends View {
   }
 
   focusStep(cx) {
-    if (this.step === "repo") {
+    if (this.step === "name") {
+      this.handle.focus();
+      // Select the prefilled worktree name, so typing replaces it and Enter
+      // takes the default. Two tries: the dialog may still be settling.
+      const focus = (select) => {
+        this.spaceInput.focus();
+        if (select) this.spaceInput.set_selected_range({ start: 0, end: this.spaceInput.value().length });
+      };
+      cx.timer.after(60, () => focus(true));
+      cx.timer.after(600, () => focus(false));
+    } else if (this.step === "repo") {
       this.handle.focus();
       cx.timer.after(60, () => this.input.focus());
       // The dialog can still be settling; a second try makes the field (and its
@@ -302,11 +330,19 @@ export default class WorktreeFlow extends View {
     }
   }
 
+  // The space starts named after the worktree the user just described; typing
+  // over the selected value replaces it.
+  prefillSpaceName() {
+    if (!this.spaceName) this.spaceName = this.branch.trim();
+    this.spaceInput.set_value(this.spaceName);
+  }
+
   async enter(step, cx) {
     this.error = "";
     this.editingField = null;
     this.at = -1;
     try {
+      if (step === "name") this.prefillSpaceName();
       if (step === "folders") {
         if (!this.folders.length) await this.loadFolders();
         else await this.refreshNeeds(cx);
@@ -333,6 +369,12 @@ export default class WorktreeFlow extends View {
     if (this.step === "repo") {
       if (!this.repo) return this.show("Choose the repository folder first.", cx);
       if (!this.branch.trim()) return this.show("Type a branch name.", cx);
+    }
+    if (this.step === "name") {
+      // Enter on the prefilled field takes the worktree name; clearing it also
+      // falls back to that name rather than failing.
+      this.spaceName = this.spaceName.trim() || this.branch.trim();
+      this.spaceInput.set_value(this.spaceName);
     }
     if (this.step === "folders") {
       // Folders the profile says this selection needs: add them, and say so
@@ -568,7 +610,7 @@ export default class WorktreeFlow extends View {
       }
       this.busy = false;
       this.close();
-      run("space.new", { folder: dest, machine: "" });
+      run("space.new", { name: this.spaceName.trim() || branch, folder: dest, machine: "" });
       return;
     } catch (error) {
       this.error = String(error?.message ?? error);
@@ -769,6 +811,7 @@ export default class WorktreeFlow extends View {
   // highlight exactly like ↓ / ↑.
   tab(cx, direction) {
     if (this.loading || this.busy) return;
+    if (this.step === "name") return;
     if (this.step === "repo") {
       const next =
         direction > 0
@@ -827,6 +870,13 @@ export default class WorktreeFlow extends View {
       .child(this.field(t, "Branch", this.input, this.renderSuggestions(t, "branch")))
       .child(this.field(t, "From", this.baseInput, this.renderSuggestions(t, "base")))
       .child(div().text_size(11).text_color(t.dim).child(this.dest() ?? "Type a branch name to see the folder."));
+  }
+
+  renderName(t) {
+    return v_flex().gap(10)
+      .child(this.section(t, "Space name"))
+      .child(this.field(t, "Name", this.spaceInput))
+      .child(div().text_size(11).text_color(t.dim).child("Shown in Herdr. Enter accepts the worktree name."));
   }
 
   renderShape(t) {
@@ -1001,6 +1051,7 @@ export default class WorktreeFlow extends View {
       .child(this.section(t, "Ready to create"))
       .child(this.row(t, "Repository", this.repo?.name ?? "—"))
       .child(this.row(t, "Branch", this.branch.trim() || "—"))
+      .child(this.row(t, "Space", this.spaceName.trim() || this.branch.trim() || "—"))
       .child(this.row(t, "From", this.base.trim() || "HEAD"))
       .child(this.row(t, "Destination", this.dest() ?? "—"))
       .child(this.row(t, "Checkout", checkout))
@@ -1015,7 +1066,7 @@ export default class WorktreeFlow extends View {
         ),
       )
       .child(this.row(t, "Share", shared.length ? shared.map((i) => `${i.path} (${i.how})`).join("\n") : "nothing"))
-      .child(div().text_size(11).text_color(t.dim).child("Creates the checkout, then a space for it (unnamed, so it nests under the repo)."));
+      .child(div().text_size(11).text_color(t.dim).child("Creates the checkout, then a space for it (named as above)."));
   }
 
   render() {
@@ -1024,7 +1075,8 @@ export default class WorktreeFlow extends View {
     const at = Math.max(0, steps.indexOf(this.step));
     const last = at === steps.length - 1;
     let body;
-    if (this.step === "shape") body = this.renderShape(t);
+    if (this.step === "name") body = this.renderName(t);
+    else if (this.step === "shape") body = this.renderShape(t);
     else if (this.step === "scope") body = this.renderScope(t);
     else if (this.step === "folders") body = this.renderFolders(t);
     else if (this.step === "share") body = this.renderShare(t);
