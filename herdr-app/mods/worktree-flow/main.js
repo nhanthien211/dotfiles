@@ -513,7 +513,10 @@ export default class WorktreeFlow extends View {
       const lock = await flow.lockState(this.repo.main, ref);
       for (const item of this.rawItems) chosen.push({ ...item, lock });
     }
-    this.items = await share.resolve(chosen, this.repo.main, null);
+    this.items = (await share.resolve(chosen, this.repo.main, null)).filter(
+      // The root opencode-docs is linked unconditionally after sharing.
+      (item) => item.path !== "opencode-docs",
+    );
     for (const item of this.items) {
       if (this.choice[item.path]) item.how = this.choice[item.path];
       else this.choice[item.path] = item.how;
@@ -554,6 +557,14 @@ export default class WorktreeFlow extends View {
       if (problems.length) {
         await flow.removeWorktree(this.repo.main, dest);
         throw new Error(`Sharing failed, so the checkout was removed:\n${problems.join("\n")}`);
+      }
+      // Last step, after checkout and sharing: the root opencode-docs is always
+      // the main checkout's copy, sparse selection or not.
+      try {
+        await flow.linkDocs(this.repo.main, dest);
+      } catch (error) {
+        await flow.removeWorktree(this.repo.main, dest);
+        throw new Error(`Could not link opencode-docs, so the checkout was removed:\n${error?.message ?? error}`);
       }
       this.busy = false;
       this.close();

@@ -161,6 +161,19 @@ export async function createWorktree({ top, main, dest, branch, base, sparse }) 
   return dest;
 }
 
+// Agent docs live once in the main checkout: every new worktree gets the root
+// opencode-docs folder as a symlink, whether or not the sparse checkout picked
+// it. A real folder from the checkout is replaced, so docs never fork.
+export async function linkDocs(main, dest) {
+  const src = `${main}/opencode-docs`;
+  if (!(await exists(src))) return false;
+  const dst = `${dest}/opencode-docs`;
+  await sh('rm -rf "$1"', [dst]);
+  const link = await exec("ln", ["-s", src, dst]);
+  if (link.code !== 0) throw new Error((link.stderr || link.stdout || "ln failed").trim());
+  return true;
+}
+
 export async function removeWorktree(main, dest) {
   await git(main, ["worktree", "remove", "--force", dest], 600_000);
   await git(main, ["worktree", "prune"]);
