@@ -1,0 +1,229 @@
+// Spaces in the tmux sidebar: stable colored avatars, worktrees nested under
+// their main checkout, and machine names for remote spaces. Styled as the same
+// telescope pane as the agents list, with the Spaces title on the top-left
+// border. Click a space to switch to it.
+
+import { View, div, svg } from "gpui-kit";
+import { v_flex, h_flex } from "gpui-base";
+import { spaces, checking, exec, panes, run, theme, shared, setShared, layout } from "herdr";
+
+function find(node, id) {
+  if (node?.id === id) return node;
+  for (const child of node?.children ?? []) {
+    const found = find(child, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+// The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
+const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
+
+// Space colors, kept by space id in shared "space.colors": the same rule the
+// shipped picker and spaces mods use, so a space keeps one color everywhere.
+const PROJECT_COLORS = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
+function spaceColors() {
+  const ids = new Set(spaces().map((p) => p.id));
+  const stored = shared("space.colors") ?? {};
+  const kept = Object.fromEntries(Object.entries(stored).filter(([id]) => ids.has(id)));
+  let changed = Object.keys(kept).length !== Object.keys(stored).length;
+  for (const p of spaces()) {
+    if (kept[p.id] || p.name === "~") continue;
+    const uses = (c) => Object.values(kept).filter((v) => v === c).length;
+    kept[p.id] = PROJECT_COLORS.reduce((best, c) => (uses(c) < uses(best) ? c : best));
+    changed = true;
+  }
+  if (changed) setShared("space.colors", kept);
+  return kept;
+}
+function spaceColor(t, p) {
+  if (p.name === "~") return t.dim;
+  const c = spaceColors()[p.id] ?? PROJECT_COLORS[0];
+  return c.startsWith("#") ? c : (t[c] ?? t.dim);
+}
+
+// Where a space is now: its first terminal's live folder, else where it was made.
+function spaceFolder(s) {
+  const tabs = new Set((s.tabs ?? []).map((t) => t.id));
+  return panes().find((p) => tabs.has(p.tab) && p.cwd)?.cwd ?? s.folder;
+}
+
+// Worktree facts last for the app session, keyed by machine and live folder.
+const GIT = {};
+const gitKey = (s) => `${s.machine ?? ""}|${spaceFolder(s)}`;
+
+export default class TmuxSpaces extends View {
+  init(_props, cx) {
+    this.loading = false;
+    // `herdr-app check` runs init for real: no git calls or timers there.
+    if (checking()) return;
+    this.load(cx);
+    // New spaces and a terminal's cd change the key; load only the missing ones.
+    cx.timer.every(2000, (cx) => this.sync(cx));
+  }
+
+  sync(cx) {
+    const now = spaces();
+    const live = new Set(now.map(gitKey));
+    let changed = false;
+    for (const key of Object.keys(GIT)) {
+      if (!live.has(key)) {
+        delete GIT[key];
+        changed = true;
+      }
+    }
+    if (now.some((s) => !(gitKey(s) in GIT))) this.load(cx);
+    else if (changed) cx.notify();
+  }
+
+  // Which spaces are linked worktrees, and of which repo: the sidebar's view,
+  // so a worktree can sit under its main checkout here too.
+  load(cx) {
+    if (this.loading) return;
+    this.loading = true;
+    cx.spawn(async (cx) => {
+      try {
+        const now = spaces();
+        const live = new Set(now.map(gitKey));
+        for (const key of Object.keys(GIT)) if (!live.has(key)) delete GIT[key];
+        for (const space of now) {
+          const key = gitKey(space);
+          if (key in GIT) continue;
+          try {
+            const options = { cwd: spaceFolder(space), timeout: 5000, ...(space.machine ? { on: space.machine } : {}) };
+            const [top, common] = await Promise.all([
+              exec("git", ["rev-parse", "--path-format=absolute", "--show-toplevel"], options),
+              exec("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], options),
+            ]);
+            if (top.code !== 0 || common.code !== 0) {
+              GIT[key] = null;
+            } else {
+              const root = top.stdout.trim();
+              const repo = common.stdout.trim();
+              GIT[key] = { linked: repo !== `${root}/.git`, repo: `${space.machine ?? ""}|${repo}` };
+            }
+          } catch {
+            GIT[key] = null;
+          }
+        }
+      } finally {
+        this.loading = false;
+        cx.notify();
+      }
+    });
+  }
+
+  // Spaces in order, each worktree moved under the first space of its repo.
+  rows() {
+    const entries = spaces().map((space) => ({
+      space,
+      git: GIT[gitKey(space)] ?? null,
+      tree: false,
+    }));
+    const mains = new Set(entries.filter((e) => e.git && !e.git.linked).map((e) => e.git.repo));
+    const nested = (e) => Boolean(e.git?.linked && mains.has(e.git.repo));
+    const out = [];
+    const placed = new Set();
+    for (const entry of entries) {
+      if (nested(entry)) continue;
+      out.push(entry);
+      if (!entry.git || entry.git.linked || placed.has(entry.git.repo)) continue;
+      placed.add(entry.git.repo);
+      for (const kid of entries.filter((x) => nested(x) && x.git.repo === entry.git.repo)) out.push({ ...kid, tree: true });
+    }
+    return out;
+  }
+
+  render() {
+    const t = theme();
+    const collapsed = narrow();
+    const rows = this.rows();
+
+    const avatar = (p) =>
+      div().size(18).flex_none().rounded(5).bg(spaceColor(t, p)).flex().items_center().justify_center()
+        .text_size(10.5).font_bold().text_color("#ffffff").child([...p.name][0]?.toUpperCase() ?? "?");
+
+    const row = (r) => {
+      const p = r.space;
+      const on = p.active;
+      if (collapsed) {
+        return h_flex()
+          .id(`sp-${p.id}`)
+          .h(26)
+          .flex_none()
+          .px(8)
+          .gap(4)
+          .items_center()
+          .cursor_pointer()
+          .when(on, (el) => el.bg(t.selected))
+          .hover((s) => s.bg(t.hover))
+          .on_click(() => run("space.select", { id: p.id }))
+          .when(r.tree, (el) => el.pl(16))
+          .when(r.tree, (el) =>
+            el.child(svg("mods/workspace-chrome/branch.svg").size(12).flex_none().text_color(t.dim)),
+          )
+          .when(!r.tree, (el) => el.child(avatar(p)));
+      }
+      return h_flex()
+        .id(`sp-${p.id}`)
+        .h(28)
+        .flex_none()
+        .px(8)
+        .gap(8)
+        .rounded(6)
+        .items_center()
+        .cursor_pointer()
+        .when(on, (el) => el.bg(t.selected))
+        .hover((s) => s.bg(t.hover))
+        .on_click(() => run("space.select", { id: p.id }))
+        // A worktree is a sub-row: the branch icon stands in for the avatar.
+        .when(r.tree, (el) => el.pl(30))
+        .when(r.tree, (el) =>
+          el.child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)),
+        )
+        .when(!r.tree, (el) => el.child(avatar(p)))
+        .child(div().flex_1().min_w(0).truncate().text_size(12.5).when(on, (d) => d.font_semibold()).child(p.name))
+        .when(p.machine, (el) => el.child(div().text_size(10.5).text_color(t.dim).child(p.machine)));
+    };
+
+    const body = v_flex()
+      .flex_1()
+      .min_h(0)
+      .when(rows.length === 0 && !collapsed, (el) =>
+        el.child(div().px(8).py(6).text_size(12).text_color(t.dim).child("No spaces")),
+      )
+      .child(
+        v_flex().id("sp-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").children(rows.map(row)),
+      );
+
+    // The same telescope pane as the agents list; no right-hand control.
+    const inset = collapsed ? 0 : 10;
+    return v_flex()
+      .size_full()
+      .min_h(0)
+      .pt(8)
+      .bg(t.chrome)
+      .text_size(13)
+      .child(
+        v_flex()
+          .flex_1()
+          .min_h(0)
+          .border_l(1).border_r(1).border_b(1)
+          .border_color(t.border)
+          .child(
+            h_flex().h(1).flex_none().items_start()
+              .child(div().w(inset).h(1).flex_none().bg(t.border))
+              .child(
+                div()
+                  .h(16).mt(-8).px(6)
+                  .text_size(11).font_semibold().text_color(t.muted)
+                  .child(collapsed ? "S" : "Spaces"),
+              )
+              .child(div().flex_1().h(1).bg(t.border))
+              .child(div().w(inset).h(1).flex_none().bg(t.border)),
+          )
+          .child(div().h(8).flex_none())
+          .child(body),
+      );
+  }
+}

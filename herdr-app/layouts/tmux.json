@@ -68,14 +68,23 @@
           "hidden": true,
           "background": "chrome",
           "resizable": false,
+          "gap": 12,
           "children": [
+            {
+              "id": "spaces",
+              "type": "block",
+              "size": {
+                "px": 240
+              },
+              "min": 120,
+              "max": 600,
+              "content": {
+                "mod": "tmux-spaces"
+              }
+            },
             {
               "id": "agents",
               "type": "block",
-              "border": {
-                "width": 1,
-                "color": "border"
-              },
               "content": {
                 "mod": "tmux-agents"
               }

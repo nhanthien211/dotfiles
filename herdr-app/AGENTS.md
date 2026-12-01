@@ -26,7 +26,8 @@ rules are in **Cross-platform is required** below.
 | `tmux-prefix` | Which-key panel, one telescope pane | half-width popup, `frame: "none"`, centered, 100 px above the bottom |
 | `provider-usage` | Top-bar strip + detail card | strip lives in the top bar; card is a popup, `340` wide, height `150–560` |
 | `tmux-bar` | Top bar: tabs | full width, height comes from the layout |
-| `tmux-agents` | Agents sidebar | full height, width comes from the layout |
+| `tmux-spaces` | Spaces sidebar, above `tmux-agents` | full width, height comes from the layout |
+| `tmux-agents` | Agents sidebar | full width, height comes from the layout |
 
 The pickers are the default. A new list-of-things mod should look like
 `layout-picker` / `theme-picker` first, and like `open-with` when it is a single

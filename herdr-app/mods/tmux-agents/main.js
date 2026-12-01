@@ -1,7 +1,8 @@
 // Agents in grouped or priority views; parents take their most urgent sub-agent's place.
-// Styled after the Herdr TUI's sidebar: a small "agents" heading with the sort icon,
-// two-line rows (name, then machine · program · time), square hover bands, ring and dot
-// status marks, and tree lines for sub-agents. No activity bar, footer hints or chips.
+// Drawn as a telescope pane: an Agents title straddles the top-left border and the sort
+// icon sits on the top-right, with two-line rows (name, then machine · program · time),
+// square hover bands, ring and dot status marks, and tree lines for sub-agents. No
+// activity bar, footer hints or chips.
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
@@ -420,37 +421,12 @@ export default class Agents extends View {
       ? list.flatMap(withKids)
       : groups.flatMap((g) => [header(g), ...(this.folded.has(g.id) ? [] : g.members.flatMap(withKids))]);
 
-    return v_flex()
-      .size_full()
+    // The list, with the collapse chevron still inside the pane.
+    const body = v_flex()
+      .flex_1()
       .min_h(0)
-      .bg(t.chrome)
-      .text_size(13)
-      // The TUI's heading: "agents" small and dim, the current sort behind its icon.
-      .when(!collapsed, (el) =>
-        el.child(
-          h_flex()
-            .px(16)
-            .h(41)
-            .pt(14)
-            .pb(5)
-            .flex_none()
-            .items_center()
-            .justify_between()
-            .child(div().text_size(11.5).font_medium().text_color(t.dim).child("agents"))
-            .child(
-              div()
-                .id("ag-sort")
-                .text_size(11)
-                .text_color(t.dim)
-                .hover((s) => s.text_color(t.foreground))
-                .on_click(() => openOverlay({ mod: "tmux-agents", kind: "popup", width: 220, height: 200, props: { sortMenu: true } }))
-                .tooltip(`Sort agents: ${sort.label}`)
-                .child(svg(`mods/workspace-chrome/${sort.icon}.svg`).size(14)),
-            ),
-        ),
-      )
       .when(list.length === 0 && !collapsed, (el) =>
-        el.child(div().px(12).text_size(12).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status.")),
+        el.child(div().px(8).py(6).text_size(12).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status.")),
       )
       .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").children(rows))
       // Collapsed, the rail shows only the chevron that widens it again, as in the TUI.
@@ -458,6 +434,7 @@ export default class Agents extends View {
         el.child(
           h_flex()
             .h(28)
+            .flex_none()
             .items_center()
             .justify_center()
             .child(
@@ -470,6 +447,54 @@ export default class Agents extends View {
                 .child("»"),
             ),
         ),
+      );
+
+    // The TUI's sidebar as a telescope pane: the title straddles the top-left
+    // border, the sort control the top-right, and an 8 px spacer separates them from
+    // the list. The root's top padding leaves room for their 8 px overhang.
+    // They sit in from the pane edge so the text lines up with the list's content
+    // column, and the sort mark with the status marks.
+    const inset = collapsed ? 0 : 10;
+    return v_flex()
+      .size_full()
+      .min_h(0)
+      .pt(8)
+      .bg(t.chrome)
+      .text_size(13)
+      .child(
+        v_flex()
+          .flex_1()
+          .min_h(0)
+          .border_l(1).border_r(1).border_b(1)
+          .border_color(t.border)
+          .child(
+            h_flex().h(1).flex_none().items_start()
+              .child(div().w(inset).h(1).flex_none().bg(t.border))
+              .child(
+                div()
+                  .h(16).mt(-8).px(6)
+                  .text_size(11).font_semibold().text_color(t.muted)
+                  .child(collapsed ? "A" : "Agents"),
+              )
+              .child(div().flex_1().h(1).bg(t.border))
+              .when(!collapsed, (el) =>
+                el.child(
+                  div()
+                    .id("ag-sort")
+                    .h(16).mt(-8).px(6)
+                    .flex().items_center().justify_center()
+                    .text_color(t.dim)
+                    .cursor_pointer()
+                    .hover((s) => s.text_color(t.foreground))
+                    .on_click(() => openOverlay({ mod: "tmux-agents", kind: "popup", width: 220, height: 200, props: { sortMenu: true } }))
+                    .tooltip(`Sort agents: ${sort.label}`)
+                    .child(svg(`mods/workspace-chrome/${sort.icon}.svg`).size(13)),
+                ),
+              )
+              .child(div().w(inset).h(1).flex_none().bg(t.border)),
+          )
+          .child(div().h(8).flex_none())
+          .child(body),
       );
   }
 }
