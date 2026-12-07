@@ -88,6 +88,18 @@
               "content": {
                 "mod": "tmux-agents"
               }
+            },
+            {
+              "id": "commands",
+              "type": "block",
+              "size": {
+                "px": 240
+              },
+              "min": 120,
+              "max": 600,
+              "content": {
+                "mod": "tmux-commands"
+              }
             }
           ]
         },
