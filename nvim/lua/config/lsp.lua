@@ -25,87 +25,56 @@ M.setup_diagnostic_icons = function()
   })
 end
 
-M.setup_completion_icons = function()
-  local completion_icons = require("config.icons").lsp_completions
-  local kinds = vim.lsp.protocol.CompletionItemKind
-  for i, kind in ipairs(kinds) do
-    kinds[i] = completion_icons[kind] or kind
-  end
-end
-
--- Enhanced capabilities with native 0.11 features
-M.get_capabilities = function()
-  local capabilities = vim.lsp.protocol.make_client_capabilities()
-
-  -- Native completion improvements in 0.11
-  capabilities.textDocument.semanticTokens.multilineTokenSupport = true
-  capabilities.textDocument.completion.completionItem.snippetSupport = true
-  capabilities.textDocument.completion.completionItem.resolveSupport = {
-    properties = { "documentation", "detail", "additionalTextEdits" }
-  }
-
-  -- Enhanced folding capabilities
-  capabilities.textDocument.foldingRange = {
-    dynamicRegistration = false,
-    lineFoldingOnly = true,
-  }
-
-  -- Native inlay hints support
-  capabilities.textDocument.inlayHint = {
-    dynamicRegistration = false,
-  }
-
-  return capabilities
-end
-
--- Enhanced on_attach with 0.11 features
-M.on_attach = function(client, bufnr)
-  local client_name = client.name
-
-  -- Skip lua_ls specific setup to avoid conflicts
-  if client_name:match('lua') then
-    return
-  end
-
-  -- Disable formatting for TypeScript tools - use conform instead
-  if client_name:match('typescript') or client_name:match('ts') then
-    client.server_capabilities.documentFormattingProvider = false
-    client.server_capabilities.documentRangeFormattingProvider = false
-  end
-
-  -- Enable inlay hints if supported (native in 0.11)
-  if client.supports_method("textDocument/inlayHint") then
-    vim.lsp.inlay_hint.enable(true, { bufnr = bufnr })
-  end
-end
-
 M.setup_lsp = function()
-  local servers = {
-    "lua_ls",
-    "yamlls",
-    "typescript-tools",
-    "sourcekit",
-  }
-  local capabilities = M.get_capabilities()
-  for _, server_name in ipairs(servers) do
-    if server_name ~= "typescript-tools" then
-      vim.lsp.config(server_name, {
-        capabilities = capabilities,
-        on_attach = M.on_attach,
-      })
-      vim.lsp.enable(server_name)
+  -- blink.cmp is loaded at startup so its capabilities are available before
+  -- the first language server attaches.
+  local capabilities = require("blink.cmp").get_lsp_capabilities()
+  vim.lsp.config("*", {
+    capabilities = capabilities,
+  })
+
+  -- Keep local server configs in nvim/lsp/ while giving them priority over
+  -- same-named configs shipped by nvim-lspconfig.
+  for _, name in ipairs({ "lua_ls", "sourcekit", "vtsls" }) do
+    local chunk = loadfile(vim.fs.joinpath(vim.fn.stdpath("config"), "lsp", name .. ".lua"))
+    if chunk then
+      vim.lsp.config(name, chunk())
     end
   end
+
+  local group = vim.api.nvim_create_augroup("UserLspAttach", { clear = true })
+  vim.api.nvim_create_autocmd("LspAttach", {
+    group = group,
+    callback = function(args)
+      local client = vim.lsp.get_client_by_id(args.data.client_id)
+      if not client then
+        return
+      end
+
+      -- Formatting is handled by conform.nvim for TypeScript/JavaScript and C#.
+      if client.name == "vtsls" or client.name == "roslyn_ls" then
+        client.server_capabilities.documentFormattingProvider = false
+        client.server_capabilities.documentRangeFormattingProvider = false
+      end
+
+      if client:supports_method("textDocument/inlayHint") then
+        vim.lsp.inlay_hint.enable(true, { bufnr = args.buf })
+      end
+
+      if client:supports_method("textDocument/codeLens") then
+        vim.lsp.codelens.enable(true, { bufnr = args.buf })
+      end
+    end,
+  })
+
+  vim.lsp.enable({ "lua_ls", "yamlls", "vtsls", "sourcekit", "roslyn_ls" })
 end
 
--- Main setup function
 M.setup = function()
   M.setup_diagnostic_icons()
-  M.setup_completion_icons()
   M.setup_lsp()
 end
 
--- Initialize
 M.setup()
 
 return M

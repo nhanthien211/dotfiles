@@ -17,6 +17,7 @@ return {
         "css",
         "scss",
         "regex",
+        "c_sharp",
       }
     end,
   },

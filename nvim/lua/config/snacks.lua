@@ -1,5 +1,10 @@
 local wk = require('which-key')
 
+-- Enable Snacks UI integrations immediately instead of waiting for UIEnter.
+-- This keeps vim.ui.input/select available in headless and pre-UI contexts.
+Snacks.input.enable()
+Snacks.picker.setup()
+
 -- NOTE: Picker key map
 wk.add({
   { "<leader>f",  group = "Find" },

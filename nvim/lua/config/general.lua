@@ -31,7 +31,13 @@ M.setup_code_actions = function()
       },
       { "<leader>ca", vim.lsp.buf.code_action,    desc = "Code action" },
       { "<leader>cc", vim.lsp.codelens.run,       desc = "Run code lense" },
-      { "<leader>cC", vim.lsp.codelens.refresh,   desc = "Refresh and run code lense" },
+      {
+        "<leader>cC",
+        function()
+          vim.lsp.codelens.enable(true, { bufnr = 0 })
+        end,
+        desc = "Enable/refresh code lense",
+      },
       { "<leader>ch", vim.lsp.buf.hover,          desc = "Hover" },
       { "<leader>cs", vim.lsp.buf.signature_help, desc = "Signature help" },
       { "<leader>cr", vim.lsp.buf.rename,         desc = "Rename" },
@@ -41,35 +47,45 @@ end
 
 -- TypeScript specific actions
 M.setup_typescript_actions = function()
-  local function get_typescript_client()
-    for _, client in ipairs(vim.lsp.get_clients()) do
-      if client.name == "typescript-tools" then
-        return client
-      end
-    end
-    return nil
+  local function get_vtsls_client()
+    return vim.lsp.get_clients({ bufnr = 0, name = "vtsls" })[1]
   end
 
   wk.add({
     {
       "<leader>co",
       function()
-        local client = get_typescript_client()
-        if client then
-          require("typescript-tools.api").organize_imports()
+        if not get_vtsls_client() then
+          return
         end
+        vim.lsp.buf.code_action({
+          apply = true,
+          context = {
+            only = { "source.organizeImports" },
+            diagnostics = {},
+          },
+        })
       end,
-      desc = "Organize imports"
+      desc = "Organize imports",
     },
     {
       "<leader>gs",
       function()
-        local client = get_typescript_client()
-        if client then
-          require("typescript-tools.api").go_to_source_definition()
+        local client = get_vtsls_client()
+        if not client then
+          return
         end
+        local win = vim.api.nvim_get_current_win()
+        local params = vim.lsp.util.make_position_params(win, client.offset_encoding or "utf-16")
+        require("trouble").open({
+          mode = "lsp_command",
+          params = {
+            command = "typescript.goToSourceDefinition",
+            arguments = { params.textDocument.uri, params.position },
+          },
+        })
       end,
-      desc = "Go to source"
+      desc = "Go to source",
     },
   })
 end
@@ -91,12 +107,12 @@ end
 -- Utility commands
 M.setup_utilities = function()
   wk.add({
-    { "<leader>l", "<Cmd>Lazy<CR>",  desc = "Display LazyVim" },
+    { "<leader>l", "<Cmd>Lazy<CR>",  desc = "Display Lazy" },
     { "<leader>m", "<Cmd>Mason<CR>", desc = "Display Mason" },
     {
       "<leader>r",
       group = "Reload",
-      { "<leader>rl", "<Cmd>LspRestart<CR>", desc = "Reload LSP" },
+      { "<leader>rl", "<Cmd>lsp restart<CR>", desc = "Reload LSP" },
       {
         "<leader>rs",
         function()

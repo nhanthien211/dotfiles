@@ -10,7 +10,7 @@
           "typescriptreact"
 				],
 				"path": "./vscode_snippets/all.json"
-			},
+			}
 		]
 	}
 }

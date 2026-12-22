@@ -1,22 +1,25 @@
-local util = require 'lspconfig.util'
+local function find_root(filename, markers)
+  return vim.fs.root(filename, markers)
+end
 
 return {
-  cmd = { vim.trim(vim.fn.system("xcrun -f sourcekit-lsp")), },
+  cmd = { vim.trim(vim.fn.system("xcrun -f sourcekit-lsp")) },
   filetypes = { 'swift', 'objc', 'objcpp', 'c', 'cpp' },
   root_dir = function(bufnr, on_dir)
     local filename = vim.api.nvim_buf_get_name(bufnr)
-    on_dir(
-      util.root_pattern 'buildServer.json' (filename)
-      or util.root_pattern('*.xcodeproj', '*.xcworkspace')(filename)
-      -- better to keep it at the end, because some modularized apps contain multiple Package.swift files
-      or util.root_pattern('compile_commands.json', 'Package.swift')(filename)
-      or vim.fs.dirname(vim.fs.find('.git', { path = filename, upward = true })[1])
-    )
+    local root = find_root(filename, { 'buildServer.json', '.bsp' })
+      or find_root(filename, function(name)
+        return name:match('%.xcodeproj$') or name:match('%.xcworkspace$')
+      end)
+      -- Keep this last: modularized apps can contain multiple Package.swift files.
+      or find_root(filename, { 'compile_commands.json', 'Package.swift' })
+      or find_root(filename, '.git')
+    on_dir(root)
   end,
-  -- get_language_id = function(_, ftype)
-  --   local t = { objc = 'objective-c', objcpp = 'objective-cpp' }
-  --   return t[ftype] or ftype
-  -- end,
+  get_language_id = function(_, ftype)
+    local t = { objc = 'objective-c', objcpp = 'objective-cpp' }
+    return t[ftype] or ftype
+  end,
   capabilities = {
     workspace = {
       didChangeWatchedFiles = {

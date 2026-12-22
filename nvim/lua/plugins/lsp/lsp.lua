@@ -30,9 +30,12 @@ return {
           "prettierd",
           "prettier",
           "stylua",
+          "csharpier",
           -- lsp
           "lua-language-server",
           "yaml-language-server",
+          "vtsls",
+          "roslyn-language-server",
         },
       })
     end,
@@ -50,6 +53,8 @@ return {
         ensure_installed = {
           "lua_ls",
           "yamlls",
+          "vtsls",
+          "roslyn_ls",
         },
       })
     end,
@@ -57,7 +62,7 @@ return {
 
   {
     "neovim/nvim-lspconfig",
-    event = "VeryLazy"
+    lazy = false,
   },
 
   {

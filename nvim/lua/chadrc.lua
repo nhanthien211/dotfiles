@@ -6,7 +6,6 @@ M.base46 = {
   transparency = true,
   integrations = {
     'defaults',
-    'avante',
     'cmp',
     'devicons',
     'git',
@@ -79,10 +78,8 @@ M.ui = {
           local bufnr = vim.api.nvim_get_current_buf()
 
           local buf_client_names = {}
-          for _, client in ipairs(vim.lsp.get_clients()) do
-            if client.attached_buffers[bufnr] and client.name ~= 'copilot' then
-              table.insert(buf_client_names, client.name)
-            end
+          for _, client in ipairs(vim.lsp.get_clients({ bufnr = bufnr })) do
+            table.insert(buf_client_names, client.name)
           end
           if vim.o.columns > 100 and #buf_client_names > 0 then
             lsp = table.concat(buf_client_names, ', ')

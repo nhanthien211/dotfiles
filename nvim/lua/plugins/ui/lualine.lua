@@ -81,9 +81,7 @@ local lsp = {
 
     local buf_client_names = {}
     for _, client in ipairs(buf_clients) do
-      if client.name ~= "copilot" then
-        table.insert(buf_client_names, client.name)
-      end
+      table.insert(buf_client_names, client.name)
     end
 
     return table.concat(buf_client_names, ', ')

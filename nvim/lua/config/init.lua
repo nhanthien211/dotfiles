@@ -9,6 +9,5 @@ require("config.default.macros")
 require("config.general")
 require("config.yanky")
 require("config.snacks")
-require("config.ai")
 -- LSP settings
 require("config.lsp")

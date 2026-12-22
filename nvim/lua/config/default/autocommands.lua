@@ -53,23 +53,6 @@ vim.api.nvim_create_autocmd("BufWritePre", {
   end,
 })
 
--- Disable diagnostics upon insert mode leave and enter
-vim.api.nvim_create_autocmd("ModeChanged", {
-  pattern = { "n:i", "v:s" },
-  desc = "Disable diagnostics in insert and select mode",
-  callback = function(e)
-    vim.diagnostic.enable(false, { e.buf })
-  end,
-})
-
-vim.api.nvim_create_autocmd("ModeChanged", {
-  pattern = "i:n",
-  desc = "Enable diagnostics when leaving insert mode",
-  callback = function(e)
-    vim.diagnostic.enable(true, { e.buf })
-  end,
-})
-
 -- Restore cursor to last edition session position
 vim.api.nvim_create_autocmd("BufReadPost", {
   callback = function(event)
@@ -89,7 +72,7 @@ vim.api.nvim_create_autocmd("BufReadPost", {
 
 -- Close on "q" for some popup
 vim.api.nvim_create_autocmd("FileType", {
-  pattern = { "help", "startuptime", "lspinfo", "checkhealth", "lazy", "mason", "snacks_notif_history", "AvanteInput" },
+  pattern = { "help", "startuptime", "lspinfo", "checkhealth", "lazy", "mason", "snacks_notif_history" },
   callback = function()
     vim.api.nvim_buf_set_keymap(0, "n", "q", ":close<CR>", { noremap = true, silent = true })
     vim.api.nvim_buf_set_keymap(0, "n", "<ESC>", ":close<CR>", { noremap = true, silent = true })
@@ -110,11 +93,13 @@ vim.api.nvim_create_autocmd("FileType", {
   end,
 })
 
+vim.treesitter.language.register("c_sharp", "cs")
+
 vim.api.nvim_create_autocmd("FileType", { -- enable treesitter highlighting and indents
   callback = function(args)
     local filetype = args.match
     local lang = vim.treesitter.language.get_lang(filetype)
-    if vim.treesitter.language.add(lang) then
+    if lang and vim.treesitter.language.add(lang) then
       vim.bo.indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
       vim.treesitter.start()
     end

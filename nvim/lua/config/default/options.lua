@@ -1,7 +1,20 @@
+-- Make Mason-installed LSP servers available before the first file is opened.
+local mason_bin = vim.fn.stdpath("data") .. "/mason/bin"
+if vim.fn.isdirectory(mason_bin) == 1 and not vim.env.PATH:find(mason_bin, 1, true) then
+  vim.env.PATH = mason_bin .. ":" .. vim.env.PATH
+end
+
+-- Use the user-local .NET SDK/runtime for Mason-installed .NET tools.
+local dotnet_root = vim.env.HOME .. "/.dotnet"
+if vim.fn.isdirectory(dotnet_root) == 1 then
+  vim.env.DOTNET_ROOT = dotnet_root
+end
+
 local options = {
   clipboard = "unnamed,unnamedplus",     --- Copy-paste between vim and everything else
   cmdheight = 0,                         --- Give more space for displaying messages
-  completeopt = "menu,menuone,noselect", --- Better autocompletion
+  completeopt = "menu,menuone,preview,noselect", --- Better autocompletion
+  autoread = true,                       --- Reload files changed outside Neovim (0.13 file watchers)
   cursorline = true,                     --- Highlight of current line
   emoji = false,                         --- Fix emoji display
   expandtab = true,                      --- Use spaces instead of tabs
@@ -32,7 +45,7 @@ local options = {
   timeoutlen = 200,                --- Faster completion (cannot be lower than 200 because then commenting doesn't work)
   undofile = true,                 --- Sets undo to file
   updatetime = 100,                --- Faster completion
-  viminfo = "'1000",               --- Increase the size of file history
+  shada = "'1000",                  --- Increase the size of file history
   wildignore = "*node_modules/**", --- Don't search inside Node.js modules (works for gutentag)
   wrap = true,                     --- Display long lines as just one line
   writebackup = false,             --- Not needed
