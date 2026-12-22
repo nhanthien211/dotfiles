@@ -10,7 +10,7 @@ wk.add({
   { "<leader>f",  group = "Find" },
   -- Search
   { "<leader>ff", function() Snacks.picker.files() end,                desc = "Find Files", },
-  { "<leader>fc", function() Snacks.picker.colorschemes() end,         desc = "Find Theme" },
+  { "<leader>fc", function() require("nvchad.themes").open() end, desc = "Find Base46 Theme" },
   { "<leader>fw", function() Snacks.picker.grep() end,                 desc = "Find Words" },
   { "<leader>fW", function() Snacks.picker.grep_word() end,            desc = "Find Current word",   mode = { "n", "v" } },
   { "<leader>fi", function() Snacks.picker.diagnostics() end,          desc = "Find Diagnostics" },

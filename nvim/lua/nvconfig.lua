@@ -2,7 +2,6 @@
 
 local options = {
   base46 = {
-    theme = "onedark", -- default theme
     hl_add = {},
     hl_override = {},
     integrations = {},
@@ -97,8 +96,13 @@ local options = {
       border = "single",
     },
   },
-  -- HACK: override here
   lsp = { signature = false },
+
+  themepicker = {
+    style = "bordered", -- bordered, flat, compact
+    border = false,
+    icon = nil, -- nil uses the style's default icons
+  },
 
   cheatsheet = {
     theme = "grid",                                                     -- simple/grid
