@@ -57,10 +57,16 @@ M.ui = {
 
         if name ~= "Empty" then
           local miniIconAvailable, miniIcons = pcall(require, "mini.icons")
+          local ft_icon
           if miniIconAvailable then
-            local ft_icon = miniIcons.get('file', name)
-            icon = (ft_icon ~= nil and ft_icon) or icon
+            ft_icon = miniIcons.get('file', name)
+          else
+            local deviconsAvailable, devicons = pcall(require, "nvim-web-devicons")
+            if deviconsAvailable then
+              ft_icon = devicons.get_icon(name, name:match("%.(%w+)$"), { default = true })
+            end
           end
+          icon = ft_icon or icon
 
           local modified = vim.bo.modified and "  " or ""
           local readonly = vim.bo.readonly and " 󰷤 " or ""
