@@ -107,35 +107,143 @@ vim.api.nvim_create_autocmd("FileType", { -- enable treesitter highlighting and 
 })
 
 -- Dim inactive windows
--- local last_win_id = nil
--- vim.cmd("highlight default DimInactiveWindows guifg=#666666")
---
--- -- When leaving a window, set all highlight groups to a "dimmed" hl_group
--- vim.api.nvim_create_autocmd({ "WinLeave" }, {
---   callback = function()
---     local highlights = {}
---     for hl, _ in pairs(vim.api.nvim_get_hl(0, {})) do
---       table.insert(highlights, hl .. ":DimInactiveWindows")
---     end
---     vim.wo.winhighlight = table.concat(highlights, ",")
---     -- last_win_id = vim.api.nvim_get_current_win()
---   end,
--- })
---
--- -- When entering a window, restore all highlight groups to original
--- vim.api.nvim_create_autocmd({ "WinEnter" }, {
---   callback = function()
---     vim.wo.winhighlight = ""
---
---     -- if last_win_id then
---     --   local lastBuf = vim.api.nvim_win_get_buf(last_win_id)
---     --   local lastBufType = vim.bo[lastBuf].buftype
---     --   local currentBufType = vim.bo.buftype
---     --   vim.notify(currentBufType)
---     --   if lastBufType == "" and currentBufType == 'prompt' then
---     --     vim.wo[last_win_id].winhighlight = ""
---     --   end
---     --   last_win_id = nil
---     -- end
---   end,
--- })
+local dim_group = "DimInactiveWindows"
+local dim_mapping = nil
+local saved_winhighlight = {}
+
+local function setup_dim_highlight()
+    local dimmed = vim.api.nvim_get_hl(0, { name = "Dimmed", link = false })
+    if dimmed and dimmed.fg then
+        vim.api.nvim_set_hl(0, dim_group, { fg = dimmed.fg })
+    else
+        vim.api.nvim_set_hl(0, dim_group, { link = "Comment" })
+    end
+end
+
+local function build_dim_mapping()
+    if dim_mapping then
+        return dim_mapping
+    end
+
+    local excluded = {
+        "^St_", "^StatusLine", "^TabLine", "^WinBar", "^Pmenu", "^NormalFloat",
+        "^Float", "^NvDash", "^Snacks", "^Trouble",
+    }
+    local mappings = {}
+    for name in pairs(vim.api.nvim_get_hl(0, {})) do
+        local skip = name == dim_group or name:find("[,:]") ~= nil
+        if not skip then
+            for _, prefix in ipairs(excluded) do
+                if name:match(prefix) then
+                    skip = true
+                    break
+                end
+            end
+        end
+        if not skip then
+            mappings[#mappings + 1] = name .. ":" .. dim_group
+        end
+    end
+    table.sort(mappings)
+    dim_mapping = table.concat(mappings, ",")
+    return dim_mapping
+end
+
+local function is_dimable_window(win)
+    if not vim.api.nvim_win_is_valid(win) then
+        return false
+    end
+    if vim.api.nvim_win_get_config(win).relative ~= "" then
+        return false
+    end
+    local buftype = vim.bo[vim.api.nvim_win_get_buf(win)].buftype
+    return buftype ~= "terminal" and buftype ~= "prompt"
+end
+
+local function dim_window(win)
+    if not is_dimable_window(win) or saved_winhighlight[win] ~= nil then
+        return
+    end
+    local current = vim.wo[win].winhighlight or ""
+    saved_winhighlight[win] = current
+    local mapping = build_dim_mapping()
+    vim.wo[win].winhighlight = current ~= "" and (current .. "," .. mapping) or mapping
+end
+
+local function restore_window(win)
+    local previous = saved_winhighlight[win]
+    if previous == nil then
+        return
+    end
+    saved_winhighlight[win] = nil
+    if vim.api.nvim_win_is_valid(win) then
+        vim.wo[win].winhighlight = previous
+    end
+end
+
+local dim_augroup = vim.api.nvim_create_augroup("DimInactiveWindows", { clear = true })
+
+vim.api.nvim_create_autocmd("WinLeave", {
+    group = dim_augroup,
+    callback = function()
+        dim_window(vim.api.nvim_get_current_win())
+    end,
+})
+
+vim.api.nvim_create_autocmd("WinEnter", {
+    group = dim_augroup,
+    callback = function()
+        restore_window(vim.api.nvim_get_current_win())
+    end,
+})
+
+vim.api.nvim_create_autocmd("WinClosed", {
+    group = dim_augroup,
+    callback = function(args)
+        saved_winhighlight[tonumber(args.match)] = nil
+    end,
+})
+
+local function refresh_dim_windows()
+    setup_dim_highlight()
+    dim_mapping = nil
+    for win, previous in pairs(saved_winhighlight) do
+        saved_winhighlight[win] = nil
+        if vim.api.nvim_win_is_valid(win) then
+            vim.wo[win].winhighlight = previous
+        end
+    end
+    local current = vim.api.nvim_get_current_win()
+    for _, win in ipairs(vim.api.nvim_list_wins()) do
+        if win ~= current then
+            dim_window(win)
+        end
+    end
+end
+
+vim.api.nvim_create_autocmd("ColorScheme", {
+    group = dim_augroup,
+    callback = refresh_dim_windows,
+})
+
+vim.api.nvim_create_autocmd("User", {
+    group = dim_augroup,
+    pattern = "NvThemeReload",
+    callback = refresh_dim_windows,
+})
+
+vim.api.nvim_create_autocmd("VimEnter", {
+    group = dim_augroup,
+    once = true,
+    callback = function()
+        setup_dim_highlight()
+        local current = vim.api.nvim_get_current_win()
+        for _, win in ipairs(vim.api.nvim_list_wins()) do
+            if win ~= current then
+                dim_window(win)
+            end
+        end
+    end,
+})
+
+setup_dim_highlight()
