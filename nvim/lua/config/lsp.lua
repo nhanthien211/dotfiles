@@ -35,7 +35,7 @@ M.setup_lsp = function()
 
   -- Keep local server configs in nvim/lsp/ while giving them priority over
   -- same-named configs shipped by nvim-lspconfig.
-  for _, name in ipairs({ "lua_ls", "sourcekit", "vtsls" }) do
+  for _, name in ipairs({ "lua_ls", "sourcekit", "vtsls", "roslyn_ls" }) do
     local chunk = loadfile(vim.fs.joinpath(vim.fn.stdpath("config"), "lsp", name .. ".lua"))
     if chunk then
       vim.lsp.config(name, chunk())
