@@ -3,6 +3,14 @@
 import { exec } from "herdr";
 import { sh } from "./flow.js";
 
+// Is the path git-ignored in the main checkout? Generated native folders are,
+// committed bare-workflow ones are not. Checked at the main checkout because
+// `git check-ignore` refuses paths through a symlink ("beyond a symbolic link").
+async function ignored(main, path) {
+  const r = await exec("git", ["-C", main, "check-ignore", "-q", path]);
+  return r.code === 0;
+}
+
 // What each candidate path is in the main checkout: "d" or "f". Missing ones
 // are left out, so a profile can list files most repos don't have.
 async function kinds(paths, cwd) {
@@ -38,6 +46,14 @@ export async function resolve(items, main, lock) {
     if (item.guard === "lockfile" && lockfile && !lockfile.same) {
       how = "skip";
       note = `${lockfile.file} differs from the main checkout, so its dependencies may not match`;
+    }
+    // A generated native folder is the managed workflow's prebuild output.
+    // Linking it into a checkout makes Expo's workflow detection find
+    // android/ios through a symlink; `git check-ignore` fails on that path, so
+    // Expo reads the app as bare and rejects the appVersion runtime policy.
+    if (item.guard === "managed-native" && (await ignored(main, item.path))) {
+      how = "skip";
+      note = "generated native folder: a link makes Expo treat the app as bare, which rejects the appVersion runtime policy; expo start works without it";
     }
     out.push({ path: item.path, kind, how, note });
   }

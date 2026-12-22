@@ -452,9 +452,11 @@ export default class TmuxCommands extends View {
                   .h(16)
                   .mt(-8)
                   .px(6)
+                  .rounded(3)
+                  .bg(t.accent)
                   .text_size(11)
                   .font_semibold()
-                  .text_color(t.muted)
+                  .text_color(t.accent_foreground)
                   .child(collapsed ? "C" : "Commands"),
               )
               .child(div().flex_1().h(1).bg(t.border))

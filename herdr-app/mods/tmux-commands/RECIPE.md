@@ -10,7 +10,8 @@ module, and opens a new tab when one is chosen.
 
 - A sidebar block on `chrome`, drawn as the same telescope pane as
   `tmux-spaces` and `tmux-agents`.
-- Top border: a `Commands` badge on the left (11 px, semibold, `muted`) and a
+- Top border: a `Commands` badge on the left (11 px, semibold,
+  `accent_foreground` on an `accent` rounded badge, like the pickers) and a
   scan/refresh control on the right (13 px dim icon). In the rail, when the
   sidebar is narrower than 160 px, the badge is `C` and the scan control stays.
 - Body: an optional fixed **Recent** section (11 px pin icon and heading, up to

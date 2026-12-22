@@ -472,8 +472,8 @@ export default class Agents extends View {
               .child(div().w(inset).h(1).flex_none().bg(t.border))
               .child(
                 div()
-                  .h(16).mt(-8).px(6)
-                  .text_size(11).font_semibold().text_color(t.muted)
+                  .h(16).mt(-8).px(6).rounded(3).bg(t.accent)
+                  .text_size(11).font_semibold().text_color(t.accent_foreground)
                   .child(collapsed ? "A" : "Agents"),
               )
               .child(div().flex_1().h(1).bg(t.border))

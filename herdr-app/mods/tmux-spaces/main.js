@@ -1,11 +1,12 @@
 // Spaces in the tmux sidebar: stable colored avatars, worktrees nested under
 // their main checkout, and machine names for remote spaces. Styled as the same
 // telescope pane as the agents list, with the Spaces title on the top-left
-// border. Click a space to switch to it.
+// border. Click a space to switch to it, right-click for its menu, drag to
+// reorder — the same mouse actions as Herdr's own spaces sidebar.
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, checking, exec, panes, run, theme, shared, setShared, layout } from "herdr";
+import { spaces, checking, exec, panes, run, theme, shared, setShared, layout, openOverlay, window } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -55,6 +56,9 @@ const gitKey = (s) => `${s.machine ?? ""}|${spaceFolder(s)}`;
 export default class TmuxSpaces extends View {
   init(_props, cx) {
     this.loading = false;
+    // Drag state for reordering: the space picked up and the space under the pointer.
+    this.pressed = null;
+    this.over = null;
     // `herdr-app check` runs init for real: no git calls or timers there.
     if (checking()) return;
     this.load(cx);
@@ -134,6 +138,11 @@ export default class TmuxSpaces extends View {
     return out;
   }
 
+  // The shipped space menu: rename, close, move and the rest.
+  menu(p) {
+    openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: p.id } } });
+  }
+
   render() {
     const t = theme();
     const collapsed = narrow();
@@ -143,7 +152,7 @@ export default class TmuxSpaces extends View {
       div().size(18).flex_none().rounded(5).bg(spaceColor(t, p)).flex().items_center().justify_center()
         .text_size(10.5).font_bold().text_color("#ffffff").child([...p.name][0]?.toUpperCase() ?? "?");
 
-    const row = (r) => {
+    const row = (r, i) => {
       const p = r.space;
       const on = p.active;
       if (collapsed) {
@@ -158,13 +167,21 @@ export default class TmuxSpaces extends View {
           .when(on, (el) => el.bg(t.selected))
           .hover((s) => s.bg(t.hover))
           .on_click(() => run("space.select", { id: p.id }))
+          .on_mouse_down("right", (_e, cx) => {
+            cx.stop_propagation();
+            this.menu(p);
+          })
           .when(r.tree, (el) => el.pl(16))
           .when(r.tree, (el) =>
             el.child(svg("mods/workspace-chrome/branch.svg").size(12).flex_none().text_color(t.dim)),
           )
           .when(!r.tree, (el) => el.child(avatar(p)));
       }
+      // Where the dragged space started among the real spaces: the insert line
+      // goes on the side it is moving towards, as in Herdr's spaces sidebar.
+      const fromIndex = this.pressed === null ? -1 : spaces().findIndex((s) => s.id === this.pressed);
       return h_flex()
+        .relative()
         .id(`sp-${p.id}`)
         .h(28)
         .flex_none()
@@ -175,7 +192,50 @@ export default class TmuxSpaces extends View {
         .cursor_pointer()
         .when(on, (el) => el.bg(t.selected))
         .hover((s) => s.bg(t.hover))
-        .on_click(() => run("space.select", { id: p.id }))
+        .when(this.pressed === p.id && this.over !== p.id, (el) => el.opacity(0.5))
+        .when(this.pressed !== null && this.over === p.id && this.pressed !== p.id, (el) =>
+          el.child(
+            div().absolute().left(0).right(0).h(2).bg(t.accent)
+              .when(fromIndex < i, (line) => line.bottom(0))
+              .when(fromIndex > i, (line) => line.top(0)),
+          ),
+        )
+        .on_mouse_down("left", (e, cx) => {
+          // macOS secondary click can arrive as Control+left; open the menu too.
+          if (window()?.platform === "macos" && e.modifiers.control) {
+            cx.stop_propagation();
+            this.menu(p);
+            return;
+          }
+          this.pressed = p.id;
+          this.over = p.id;
+        })
+        .on_mouse_move((_e, cx) => {
+          const source = spaces().find((s) => s.id === this.pressed);
+          const over = source && (source.machine ?? null) === (p.machine ?? null) ? p.id : null;
+          if (this.pressed !== null && this.over !== over) {
+            this.over = over;
+            cx.notify();
+          }
+        })
+        .on_mouse_up("left", (_e, cx) => {
+          const from = this.pressed;
+          const over = this.over;
+          this.pressed = null;
+          this.over = null;
+          // Dropped on another space: reorder. Dropped where it started: select.
+          if (from !== null && over === p.id && from !== p.id) {
+            const index = spaces().findIndex((s) => s.id === p.id);
+            if (index !== -1) run("space.move", { id: from, index: index + 1 });
+          } else if (from === p.id) {
+            run("space.select", { id: p.id });
+          }
+          cx.notify();
+        })
+        .on_mouse_down("right", (_e, cx) => {
+          cx.stop_propagation();
+          this.menu(p);
+        })
         // A worktree is a sub-row: the branch icon stands in for the avatar.
         .when(r.tree, (el) => el.pl(30))
         .when(r.tree, (el) =>
@@ -193,7 +253,14 @@ export default class TmuxSpaces extends View {
         el.child(div().px(8).py(6).text_size(12).text_color(t.dim).child("No spaces")),
       )
       .child(
-        v_flex().id("sp-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").children(rows.map(row)),
+        v_flex().id("sp-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always")
+          // Releasing outside a row still ends the drag.
+          .on_mouse_up("left", (_e, cx) => {
+            this.pressed = null;
+            this.over = null;
+            cx.notify();
+          })
+          .children(rows.map(row)),
       );
 
     // The same telescope pane as the agents list; no right-hand control.
@@ -215,8 +282,8 @@ export default class TmuxSpaces extends View {
               .child(div().w(inset).h(1).flex_none().bg(t.border))
               .child(
                 div()
-                  .h(16).mt(-8).px(6)
-                  .text_size(11).font_semibold().text_color(t.muted)
+                  .h(16).mt(-8).px(6).rounded(3).bg(t.accent)
+                  .text_size(11).font_semibold().text_color(t.accent_foreground)
                   .child(collapsed ? "S" : "Spaces"),
               )
               .child(div().flex_1().h(1).bg(t.border))
