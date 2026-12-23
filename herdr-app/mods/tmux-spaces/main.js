@@ -43,6 +43,14 @@ function spaceColor(t, p) {
   return c.startsWith("#") ? c : (t[c] ?? t.dim);
 }
 
+// Adobe-style monogram: two uppercase letters for the space tile.
+function spaceAbbr(name) {
+  const chars = [...(name ?? "").trim()].filter((c) => c.trim());
+  if (chars.length === 0) return "?";
+  if (chars.length === 1) return chars[0].toUpperCase();
+  return (chars[0] + chars[1]).toUpperCase();
+}
+
 // Where a space is now: its first terminal's live folder, else where it was made.
 function spaceFolder(s) {
   const tabs = new Set((s.tabs ?? []).map((t) => t.id));
@@ -149,14 +157,16 @@ export default class TmuxSpaces extends View {
     const rows = this.rows();
 
     const avatar = (p) =>
-      div().size(18).flex_none().rounded(5).bg(spaceColor(t, p)).flex().items_center().justify_center()
-        .text_size(10.5).font_bold().text_color("#ffffff").child([...p.name][0]?.toUpperCase() ?? "?");
+      div().size(18).flex_none().rounded(4).bg(t.canvas).border_1().border_color(t.border)
+        .flex().items_center().justify_center()
+        .text_size(8.5).font_bold().text_color(spaceColor(t, p)).child(spaceAbbr(p.name));
 
     const row = (r, i) => {
       const p = r.space;
       const on = p.active;
       if (collapsed) {
         return h_flex()
+          .relative()
           .id(`sp-${p.id}`)
           .h(26)
           .flex_none()
@@ -164,7 +174,7 @@ export default class TmuxSpaces extends View {
           .gap(4)
           .items_center()
           .cursor_pointer()
-          .when(on, (el) => el.bg(t.selected))
+          .when(on, (el) => el.child(div().absolute().left(8).top(4).bottom(4).w(3).rounded(2).bg(t.accent)))
           .hover((s) => s.bg(t.hover))
           .on_click(() => run("space.select", { id: p.id }))
           .on_mouse_down("right", (_e, cx) => {
@@ -190,7 +200,7 @@ export default class TmuxSpaces extends View {
         .rounded(6)
         .items_center()
         .cursor_pointer()
-        .when(on, (el) => el.bg(t.selected))
+        .when(on, (el) => el.child(div().absolute().left(0).top(4).bottom(4).w(4).rounded(2).bg(t.accent)))
         .hover((s) => s.bg(t.hover))
         .when(this.pressed === p.id && this.over !== p.id, (el) => el.opacity(0.5))
         .when(this.pressed !== null && this.over === p.id && this.pressed !== p.id, (el) =>

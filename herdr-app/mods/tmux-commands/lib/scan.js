@@ -1,7 +1,9 @@
 // Project discovery for tmux-commands: find the repository at or above the
 // focused terminal, list every package.json and C# project inside it, and turn
-// their scripts into runnable commands. Used by main.js; split out so the view
-// code stays about the sidebar.
+// their scripts into runnable commands. C# solutions own their member projects:
+// one module per solution (build/test the solution, run/watch its runnable
+// members), with only projects not referenced by any solution standing alone.
+// Used by main.js; split out so the view code stays about the sidebar.
 //
 // Cross-platform notes:
 // - repository files come from `git ls-files` (POSIX and Windows Git), so
@@ -60,6 +62,11 @@ const baseName = (p) => {
   return parts[parts.length - 1] || n;
 };
 const stem = (p) => baseName(p).replace(/\.[^.]+$/, "");
+const dirOf = (rel) => {
+  const n = norm(rel);
+  const i = n.lastIndexOf("/");
+  return i === -1 ? "" : n.slice(0, i);
+};
 
 const isWindows = () => {
   const platform = appWindow()?.platform;
@@ -301,6 +308,155 @@ Get-ChildItem -LiteralPath $root -Recurse -Depth ${depth} -Force -File -ErrorAct
   return [];
 }
 
+// A `Project(...) = "Name", "path", "{guid}"` line in a .sln file.
+const SLN_PROJECT =
+  /^\s*Project\s*\([^)]*\)\s*=\s*"(?:[^"\\]|\\.)*"\s*,\s*"((?:[^"\\]|\\.)*)"\s*(?:,\s*"(?:[^"\\]|\\.)*")?\s*$/;
+
+function slnMembers(text) {
+  const out = [];
+  const src = String(text ?? "").replace(/^\uFEFF/, "");
+  for (const line of src.split(/\r?\n/)) {
+    const m = SLN_PROJECT.exec(line);
+    if (!m) continue;
+    // Backslashes are Windows path separators here, not general escapes.
+    const p = norm(m[1].replace(/\\"/g, '"'));
+    if (/\.csproj$/i.test(p)) out.push(p);
+  }
+  return out;
+}
+
+function decodeXml(s) {
+  return String(s)
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+}
+
+function slnxMembers(text) {
+  const out = [];
+  const src = String(text ?? "").replace(/^\uFEFF/, "");
+  const tag = /<Project\b[^>]*>/gi;
+  let m;
+  while ((m = tag.exec(src))) {
+    const attr = /\bPath\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(m[0]);
+    if (!attr) continue;
+    const p = norm(decodeXml(attr[1] ?? attr[2] ?? ""));
+    if (/\.csproj$/i.test(p)) out.push(p);
+  }
+  return out;
+}
+
+/** Resolve a solution-relative path, or null if it climbs above the repo root. */
+function resolveRel(baseDir, path) {
+  const stack = norm(baseDir).split("/").filter((part) => part && part !== ".");
+  for (const part of norm(path).split("/")) {
+    if (!part || part === ".") continue;
+    if (part === "..") {
+      if (!stack.length) return null;
+      stack.pop();
+    } else {
+      stack.push(part);
+    }
+  }
+  return stack.join("/");
+}
+
+function classifyProject(rel, text) {
+  const name = stem(rel);
+  const testName = /\btests?\b/i.test(name);
+  const web = /Microsoft\.NET\.Sdk\.Web/i.test(text);
+  return {
+    name,
+    exe: /<OutputType>\s*(Exe|WinExe)\s*</i.test(text) || web,
+    web,
+    test:
+      /<IsTestProject>\s*true\s*</i.test(text) ||
+      /Microsoft\.NET\.Test\.Sdk/i.test(text) ||
+      /\b(xunit|nunit|mstest)\b/i.test(text) ||
+      testName,
+  };
+}
+
+// Read the capped solution and project files once, then attach projects to the
+// first solution (in path order) that references them.
+async function planCs(root, on, groups) {
+  const slnRels = [];
+  const projRels = [];
+  for (const group of groups.values()) {
+    slnRels.push(...group.slns);
+    projRels.push(...group.csprojs);
+  }
+  slnRels.sort((a, b) => a.localeCompare(b));
+  projRels.sort((a, b) => a.localeCompare(b));
+
+  // Sparse checkouts can list files in the index that are not in the working
+  // tree; skip unreadable files so only real solutions and projects are offered.
+  const solutions = [];
+  for (const rel of slnRels.slice(0, MAX_SOLUTIONS)) {
+    const text = await readTextFile(join(root, rel, on), { on }).catch(() => null);
+    if (text == null) continue;
+    const baseDir = dirOf(rel);
+    const raw = /\.slnx$/i.test(rel) ? slnxMembers(text) : slnMembers(text);
+    const refs = new Set();
+    for (const p of raw) {
+      const resolved = resolveRel(baseDir, p);
+      if (resolved != null) refs.add(resolved.toLowerCase());
+    }
+    solutions.push({
+      rel,
+      abs: join(root, rel, on),
+      name: stem(rel),
+      dir: baseDir,
+      refs,
+      members: [],
+    });
+  }
+
+  const projects = [];
+  for (const rel of projRels.slice(0, MAX_CS_PROJECTS)) {
+    const text = await readTextFile(join(root, rel, on), { on }).catch(() => null);
+    if (text == null) continue;
+    projects.push({
+      rel,
+      abs: join(root, rel, on),
+      dir: dirOf(rel),
+      ...classifyProject(rel, text),
+      owner: -1,
+    });
+  }
+  const byRel = new Map(projects.map((p, i) => [p.rel.toLowerCase(), i]));
+
+  for (let s = 0; s < solutions.length; s++) {
+    const sln = solutions[s];
+    for (const ref of sln.refs) {
+      const idx = byRel.get(ref);
+      if (idx == null) continue;
+      const project = projects[idx];
+      if (project.owner !== -1) continue;
+      project.owner = s;
+      sln.members.push(project);
+    }
+    sln.members.sort((a, b) => a.rel.localeCompare(b.rel));
+  }
+
+  const byDir = new Map();
+  const entry = (dir) => {
+    let e = byDir.get(dir);
+    if (!e) {
+      e = { solutions: [], standalone: [] };
+      byDir.set(dir, e);
+    }
+    return e;
+  };
+  for (const sln of solutions) entry(sln.dir).solutions.push(sln);
+  for (const project of projects) {
+    if (project.owner === -1) entry(project.dir).standalone.push(project);
+  }
+  return { manySolutions: solutions.length > 1, byDir };
+}
+
 /**
  * Scans one root. `kind` "repo" uses Git's index (respecting .gitignore and
  * submodules); "folder" walks the tree with find/PowerShell. `prefer` is the
@@ -335,10 +491,11 @@ export async function scanProjects(root, on, kind, depth = 5, prefer = null) {
 
   const all = [...groups.keys()].sort((a, b) => a.localeCompare(b));
   let dirs = all.slice(0, MAX_CANDIDATE_DIRS);
+  let preferDir = null;
 
   if (prefer) {
     const relPrefer = relOf(root, prefer);
-    const preferDir = all
+    preferDir = all
       .filter((dir) => dir === "" || relPrefer === dir || relPrefer.startsWith(`${dir}/`))
       .sort((a, b) => b.length - a.length)[0];
     if (preferDir != null && !dirs.includes(preferDir)) {
@@ -348,16 +505,29 @@ export async function scanProjects(root, on, kind, depth = 5, prefer = null) {
     }
   }
 
+  const plan = await planCs(root, on, groups);
+
+  // Solution folders are few (MAX_SOLUTIONS) and hold the repository's C#
+  // commands, so keep them ahead of the ordinary candidate cap.
+  const solDirs = [...plan.byDir.keys()]
+    .filter((dir) => plan.byDir.get(dir).solutions.length > 0)
+    .sort((a, b) => a.localeCompare(b));
+  if (solDirs.length) {
+    const lead = preferDir != null && !solDirs.includes(preferDir) ? [preferDir] : [];
+    const rest = dirs.filter((dir) => !lead.includes(dir) && !solDirs.includes(dir));
+    dirs = [...lead, ...solDirs, ...rest].slice(0, Math.max(MAX_CANDIDATE_DIRS, MAX_SOLUTIONS));
+  }
+
   const modules = [];
   for (const dir of dirs) {
-    const module = await buildModule(root, on, dir, groups.get(dir));
+    const module = await buildModule(root, on, dir, groups.get(dir), plan);
     if (module) modules.push(module);
     if (modules.length >= MAX_MODULES) break;
   }
   return modules;
 }
 
-async function buildModule(root, on, dir, group) {
+async function buildModule(root, on, dir, group, plan) {
   const commands = [];
   let pm = "npm";
 
@@ -385,8 +555,20 @@ async function buildModule(root, on, dir, group) {
     }
   }
 
-  if (group.csprojs.length || group.slns.length) {
-    commands.push(...(await csCommands(root, on, group)));
+  const cs = plan?.byDir.get(dir);
+  if (cs) {
+    const manySolutions = plan.manySolutions;
+    const push = (cmd) => {
+      if (commands.some((c) => c.name === cmd.name)) return;
+      commands.push(cmd);
+    };
+    for (const sln of cs.solutions) {
+      for (const cmd of csSolutionCommands(sln, manySolutions)) push(cmd);
+    }
+    if (cs.standalone.length) {
+      const forceSuffix = cs.solutions.length > 0;
+      for (const cmd of csStandaloneCommands(cs.standalone, forceSuffix)) push(cmd);
+    }
   }
 
   if (!commands.length) return null;
@@ -413,67 +595,57 @@ function commandFor(pm, name) {
   return pm === "yarn" ? ["yarn", "run", name] : [pm, "run", name];
 }
 
-async function csCommands(root, on, group) {
-  const out = [];
-
-  // Sparse checkouts can list project files in the index that are not in the
-  // working tree; read each file first so only real projects are offered.
-  const solutions = [];
-  for (const rel of group.slns.slice(0, MAX_SOLUTIONS)) {
-    const text = await readTextFile(join(root, rel, on), { on }).catch(() => null);
-    if (text == null) continue;
-    solutions.push({ rel, abs: join(root, rel, on), name: stem(rel) });
-  }
-
-  const projects = [];
-  for (const rel of group.csprojs.slice(0, MAX_CS_PROJECTS)) {
-    const text = await readTextFile(join(root, rel, on), { on }).catch(() => null);
-    if (text == null) continue;
-    const testName = /\btests?\b/i.test(stem(rel));
-    const web = /Microsoft\.NET\.Sdk\.Web/i.test(text);
-    projects.push({
-      rel,
-      abs: join(root, rel, on),
-      name: stem(rel),
-      exe: /<OutputType>\s*(Exe|WinExe)\s*</i.test(text) || web,
-      web,
-      test:
-        /<IsTestProject>\s*true\s*</i.test(text) ||
-        /Microsoft\.NET\.Test\.Sdk/i.test(text) ||
-        /\b(xunit|nunit|mstest)\b/i.test(text) ||
-        testName,
-    });
-  }
-
-  const manySolutions = solutions.length > 1;
-  const manyProjects = projects.length > 1;
-
-  for (const sln of solutions) {
-    const suffix = manySolutions ? ` ${sln.name}` : "";
-    out.push({
+function csSolutionCommands(sln, manySolutions) {
+  const suffix = manySolutions ? ` ${sln.name}` : "";
+  const out = [
+    {
       name: `dotnet build${suffix}`,
       argv: ["dotnet", "build", sln.abs],
       kind: "cs",
       detail: sln.rel,
-    });
-    out.push({
+    },
+    {
       name: `dotnet test${suffix}`,
       argv: ["dotnet", "test", sln.abs],
       kind: "cs",
       detail: sln.rel,
-    });
-  }
-
-  for (const project of projects) {
-    const suffix = manyProjects ? ` ${project.name}` : "";
-    if (!solutions.length) {
+    },
+  ];
+  const runnables = sln.members.filter((p) => p.exe || p.web);
+  const needSuffix = runnables.length > 1 || manySolutions;
+  for (const project of runnables) {
+    const s = needSuffix ? ` ${project.name}` : "";
+    if (project.exe) {
       out.push({
-        name: `dotnet build${suffix}`,
-        argv: ["dotnet", "build", project.abs],
+        name: `dotnet run${s}`,
+        argv: ["dotnet", "run", "--project", project.abs],
         kind: "cs",
         detail: project.rel,
       });
     }
+    if (project.web) {
+      out.push({
+        name: `dotnet watch${s}`,
+        argv: ["dotnet", "watch", "--project", project.abs, "run"],
+        kind: "cs",
+        detail: project.rel,
+      });
+    }
+  }
+  return out;
+}
+
+function csStandaloneCommands(projects, forceSuffix = false) {
+  const needSuffix = projects.length > 1 || forceSuffix;
+  const out = [];
+  for (const project of projects) {
+    const suffix = needSuffix ? ` ${project.name}` : "";
+    out.push({
+      name: `dotnet build${suffix}`,
+      argv: ["dotnet", "build", project.abs],
+      kind: "cs",
+      detail: project.rel,
+    });
     if (project.exe) {
       out.push({
         name: `dotnet run${suffix}`,
@@ -490,7 +662,7 @@ async function csCommands(root, on, group) {
         detail: project.rel,
       });
     }
-    if (project.test && !solutions.length) {
+    if (project.test) {
       out.push({
         name: `dotnet test${suffix}`,
         argv: ["dotnet", "test", project.abs],
@@ -499,7 +671,6 @@ async function csCommands(root, on, group) {
       });
     }
   }
-
   return out;
 }
 

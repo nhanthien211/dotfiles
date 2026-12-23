@@ -10,7 +10,7 @@ A centered dialog 820 px wide and 70% of the window's height. Its frame is Herdr
 
 - **Title badges**: each pane's top border is a 1 px `t.border` line with a gap in the middle. A 16 px badge straddles that gap: 6 px of horizontal padding, `rounded(3)`, a filled `t.accent` background, 11 px semibold `t.accent_foreground` text. The badge sits `mt(-8)` so half of it is above the line.
 - **Spaces** pane, 300 px, full height:
-  - A 34 px row per space, inset 2 px, `px(9)`, `rounded(7)`. Rows show, left to right: a 20 px jump-letter chip (outlined in `t.accent`, `rounded(5)`), an 18 px rounded avatar in the space's colour with its initial (a branch icon instead for a worktree), the space name in 12.5 px (semibold when active), and the machine in `t.dim` for another computer.
+  - A 34 px row per space, inset 2 px, `px(9)`, `rounded(7)`. Rows show, left to right: a 20 px jump-letter chip (outlined in `t.accent`, `rounded(5)`), an 18 px rounded Adobe-style monogram tile (`t.canvas` with a 1 px `t.border` outline, the space's colour for two uppercase letters; a branch icon instead for a worktree), the space name in 12.5 px (semibold when active), and the machine in `t.dim` for another computer.
   - Worktree spaces are nested under their main checkout with a 39 px indent and a branch icon.
   - The selected row is `t.selected`; another row under the pointer is `t.hover`; the row under the pointer also gets `t.hover` on direct hover. Clicking a space switches to it.
   - With no spaces, the pane says `No spaces`.
@@ -35,7 +35,7 @@ A centered dialog 820 px wide and 70% of the window's height. Its frame is Herdr
 - `mods/spaces-picker/mod.json`: `{ "place": "none", "title": "Spaces picker", "overlay": { "kind": "dialog", "width": 820, "height": 0.7 } }`. A dialog is centered by the app; `0.7` is 70% of the window height.
 - `mods/spaces-picker/main.js`:
   - `herdr`: `agents`, `checking`, `closeOverlay`, `exec`, `panes`, `props`, `run`, `setShared`, `shared`, `spaces`, `theme`; `gpui-kit`: `View`, `div`, `svg`; `gpui-base`: `v_flex`, `h_flex`, `ScrollHandle`.
-  - Space colors are stored as theme color names in shared `"space.colors"` (`ansi6`, `ansi3`, …) and read with `t[name]`; the avatar uses the same name, so the palette follows the theme. A stored hex value still works.
+  - Space colors are stored as theme color names in shared `"space.colors"` (`ansi6`, `ansi3`, …) and read with `t[name]`; the monogram text uses the same colour, so the palette follows the theme. A stored hex value still works. `spaceAbbr(name)` takes the first two letters (uppercase), matching `tmux-spaces`.
   - `pane(title, body, width)` draws the telescope frame: `border_l/r/b(1)` in `t.border`, a 1 px top line split into two `flex_1` segments, and the badge between them as a 16 px `div` with `mt(-8)`, `bg(t.accent)` and `text_color(t.accent_foreground)`. An 8 px spacer clears the badge. A numeric `width` fixes the pane (Spaces, 300 px); otherwise it is `flex_1()`.
   - Root is `size_full()`, `p(10)`, on `t.popover`; the body row is `flex_1()`. The Spaces pane is `h_full()`; the Tabs pane is `flex_1().h_full()`. The lists are `flex_1().min_h(0)` with `overflow_y_scrollbar`; the spaces list has a `ScrollHandle`.
   - `HINTS` maps space ids to letters; `assign(list)` hands out `a`–`z` then `A`–`Z`, keeps used letters for the session, and gives a closed space's letter back. `typed(e)` returns a printable character only for plain presses, so letters jump but chords do not.

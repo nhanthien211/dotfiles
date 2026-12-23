@@ -34,6 +34,15 @@ function spaceColor(t, p) {
   return c.startsWith("#") ? c : (t[c] ?? t.dim);
 }
 
+// Adobe-style monogram: two uppercase letters for the space tile, as in the
+// tmux spaces sidebar.
+function spaceAbbr(name) {
+  const chars = [...(name ?? "").trim()].filter((c) => c.trim());
+  if (chars.length === 0) return "?";
+  if (chars.length === 1) return chars[0].toUpperCase();
+  return (chars[0] + chars[1]).toUpperCase();
+}
+
 // Jump letters: all of a–z first, then A–Z only once lowercase runs out;
 // case-sensitive, 52 spaces at most. Past that a space simply gets no letter
 // (and is still reachable with ↑↓ and Enter).
@@ -269,8 +278,8 @@ export default class SpacesPicker extends View {
         )
         .when(!row.tree, (el) =>
           el.child(
-            div().size(18).flex_none().rounded(5).bg(spaceColor(t, p)).flex().items_center().justify_center()
-              .text_size(10.5).font_bold().text_color("#ffffff").child([...p.name][0]?.toUpperCase() ?? "?"),
+            div().size(18).flex_none().rounded(4).bg(t.canvas).border_1().border_color(t.border).flex().items_center().justify_center()
+              .text_size(8.5).font_bold().text_color(spaceColor(t, p)).child(spaceAbbr(p.name)),
           ),
         )
         .child(div().flex_1().truncate().text_size(12.5).when(p.active, (d) => d.font_semibold()).child(p.name))

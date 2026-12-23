@@ -47,11 +47,20 @@ module, and opens a new tab when one is chosen.
   them back. Folds are kept per repository for the session. The rail has no
   headings and shows every command.
 - `package.json` scripts become `npm run <script>`, or pnpm/yarn/bun from the
-  `packageManager` field or the lockfile. C# becomes `dotnet build` /
-  `dotnet test` for a solution, and `dotnet build`, `dotnet run`,
-  `dotnet test`, `dotnet watch` for projects when the project is an
-  executable, web or test project. A solution plus its projects avoids
-  duplicate builds.
+  `packageManager` field or the lockfile. C# is solution-centric, like an IDE's
+  run configuration: a `.sln`/`.slnx` owns every discovered project it
+  references and sits in its own directory's module with `dotnet build` and
+  `dotnet test` for the solution, plus `dotnet run` for each executable member
+  and `dotnet watch` for each web member. Member projects do not get their own
+  modules. Projects referenced by no solution keep a standalone module in their
+  directory with `dotnet build`, plus `dotnet run` (executable), `dotnet watch`
+  (web) or `dotnet test` (test project). A shared project belongs to the first
+  solution in path order. Solution commands take a solution-name suffix when
+  the scan has more than one solution; member `run`/`watch` commands take a
+  project-name suffix when their solution module has more than one runnable
+  member or the scan has more than one solution. A directory with a solution
+  and non-member projects is one module: solution commands first, then the
+  standalone ones.
 - Choosing a row runs `tab.new` with the command's argv, the module folder and
   a tab named after the command. The new tab is focused. The command is
   prepended to `tmux-commands.recent` for that repository (four shown, forty
@@ -70,7 +79,10 @@ module, and opens a new tab when one is chosen.
   state.
 - `mods/tmux-commands/lib/scan.js` — `where()` (focused cwd/machine), `findRepo()`,
   repository and folder file listing, module building, package-manager
-  detection, C# command generation, `commandLine()`.
+  detection, C# solution/project association (`.sln` `Project` lines and
+  `.slnx` XML `Project Path` attributes resolved relative to the solution's
+  directory, case-insensitive against discovered and readable projects) and
+  command generation, `commandLine()`.
 - `mods/tmux-commands/mod.json` — `{ "place": "none", "title": "Commands" }`;
   the layout owns the surface.
 - Icons under `icons/`: `scan.svg`, `spinner.svg`, `pin.svg`, `play.svg`,
@@ -96,7 +108,7 @@ The root keeps only the files Herdr requires: `main.js` (entry view),
 | pnpm | `packageManager: "pnpm@..."` or `pnpm-lock.yaml` | `pnpm run <script>` |
 | yarn | `packageManager: "yarn@..."` or `yarn.lock` | `yarn run <script>` |
 | bun | `packageManager: "bun@..."` or `bun.lock`/`bun.lockb` | `bun run <script>` |
-| dotnet | `*.csproj`, `*.sln`, `*.slnx` | `dotnet build`, `dotnet test`, `dotnet run`, `dotnet watch` |
+| dotnet | `*.csproj`, `*.sln`, `*.slnx`; solution members resolved from `Project` entries | solution: `dotnet build`, `dotnet test`; members/standalone: `dotnet run`, `dotnet watch`, `dotnet build`, `dotnet test` |
 
 Platforms: macOS and Linux list a non-Git folder with `find`; Windows uses
 `powershell.exe` and falls back to `pwsh`; remote machines use `find`.
@@ -109,11 +121,23 @@ display and converted to `\` only for local Windows before reading or running.
   the 2 s timer picks up a changed folder; switching layouts away and back
   starts a fresh copy.
 - A sparse checkout lists project files in Git's index that are not in the
-  working tree. `lib/scan.js` reads every project file and skips missing ones,
-  so commands only point at real files.
+  working tree. `lib/scan.js` reads every solution and project file and skips
+  missing ones, so commands only point at real files. Solution members that
+  are missing, unreadable or not discovered (for example pruned by a cap) are
+  ignored; the solution still gets its `dotnet build`/`dotnet test` commands
+  with no known members.
 - A large repository can exceed the scan caps (120 candidate folders, 80
-  modules, 3000 relevant files). The focused module is forced into the
-  candidate list.
+  modules, 3000 relevant files, 20 C# projects, 8 solutions). The focused
+  module is forced into the candidate list, and folders that contain a readable
+  solution are placed ahead of the ordinary candidate folders so their modules
+  are not lost to the cap. The C# project and solution caps apply globally in
+  sorted path order; a project owned by a solution cut by the caps is not
+  re-added as standalone.
+- `.sln` paths are read from `Project(...)` lines and `.slnx` paths from XML
+  `Project Path` attributes, both relative to the solution's directory with
+  `\`/`/` and `..` resolved; a `..` escaping the repository root is ignored.
+  Project lookup is case-insensitive. A project referenced by two solutions
+  goes only to the first in sorted path order.
 - The module heading truncates at the start; hover it for the full relative
   path. The right count is the number of commands in that module.
 - A solution's `dotnet test` is offered even when no test project is known; it
@@ -131,8 +155,15 @@ display and converted to `\` only for local Windows before reading or running.
 - With the pane open in a repository, `herdr-app status` reports `errors: []`.
 - A JavaScript repository lists the root and nested `package.json` scripts in
   folder order.
-- A C# solution lists `dotnet build`/`dotnet test` for the solution and
-  `dotnet run` for executable projects.
+- A C# solution lists one solution module (in the solution's folder) with
+  `dotnet build`/`dotnet test` plus `dotnet run` for executable members and
+  `dotnet watch` for web members; member project folders do not get their own
+  modules.
+- A C# project not referenced by any solution keeps its own module with
+  `dotnet build`, `dotnet run`/`dotnet watch` when applicable, and
+  `dotnet test` for a test project.
+- Multiple solutions get solution-name suffixes and member run/watch commands
+  get project-name suffixes.
 - Moving the focused terminal into a nested module moves that module to the
   top.
 - Clicking a module heading folds its commands away; clicking again restores

@@ -3,8 +3,8 @@
   "type": "column",
   "titlebar": "none",
   "traffic_lights": [
-    16,
-    16
+    -200,
+    -200
   ],
   "theme": "catppuccin-mocha",
   "background": "canvas",
@@ -19,7 +19,7 @@
       "id": "topbar",
       "type": "row",
       "size": {
-        "px": 44
+        "px": 35
       },
       "window_drag": true,
       "background": "background",

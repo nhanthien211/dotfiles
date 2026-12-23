@@ -46,9 +46,47 @@ function leadPanes(all) {
   return leads;
 }
 
-function title(tab, l) {
+// Agent CLIs tag their terminal title with the program name ("OC | …",
+// "codex | … | project"), and Codex / some Claude setups also append the folder.
+// Keep the title part: drop leading program tags and context segments (the space
+// or cwd folder) when the title is split on "|".
+const tagWords = new Set([
+  "oc", "opencode", "claude", "claudecode", "codex", "openai", "openaicodex",
+  "chatgpt", "gemini", "cursor", "cursoragent", "aider", "copilot", "githubcopilot",
+]);
+function baseName(p) {
+  const s = String(p ?? "").replace(/[\\/]+$/, "");
+  return s.split(/[\\/]/).pop() ?? "";
+}
+function isProgramTag(seg, l) {
+  const norm = (s) => String(s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const n = norm(seg);
+  if (!n) return false;
+  if (tagWords.has(n)) return true;
+  const names = [l?.program?.name, l?.program?.key, l?.app].filter(Boolean).map(String);
+  for (const name of names) {
+    if (norm(name) === n) return true;
+    const words = name.split(/[\s_-]+/).filter(Boolean);
+    if (norm(words[0]) === n) return true;
+    if (words.length > 1 && norm(words.map((w) => w[0]).join("")) === n) return true;
+    const caps = name.match(/\p{Lu}/gu)?.join("");
+    if (caps && caps.length > 1 && norm(caps) === n) return true;
+  }
+  return false;
+}
+function untag(raw, l, spaceName) {
+  const s = (raw ?? "").trim();
+  if (!s) return s;
+  const context = new Set([spaceName, baseName(l?.cwd)].map((v) => String(v ?? "").trim().toLowerCase()).filter(Boolean));
+  const segs = s.split(/\s*\|\s*/).map((v) => v.trim()).filter(Boolean);
+  const kept = segs.filter((seg) => !context.has(seg.toLowerCase()) && !isProgramTag(seg, l));
+  if (kept.length === segs.length) return s;
+  return kept.join(" | ");
+}
+
+function title(tab, l, spaceName) {
   const prog = l?.program?.name;
-  const live = clean(l?.title);
+  const live = untag(clean(l?.title), l, spaceName);
   // clean() would strip a path's leading ~ or /: test the title with only its status glyph gone.
   const path = /^[~/]|^[A-Za-z]:\\/.test((l?.title ?? "").replace(/^[^\p{L}\p{N}~/]+/u, ""));
   const telling = live && live !== (l?.terminal ?? l?.address) && live !== prog && !path && !live.includes("@") && live.toLowerCase() !== l?.program?.key;
@@ -291,7 +329,7 @@ export default class Agents extends View {
     const labels = new Map(list.map(a => {
       const tab = tabs.get(a.tab);
       const many = tabCounts.get(a.tab) > 1;
-      return [a.address, tab ? title(many ? { ...tab, named: false } : tab, many ? a : leads.get(a.tab)) : (a.title || a.program?.name || "")];
+      return [a.address, tab ? title(many ? { ...tab, named: false } : tab, many ? a : leads.get(a.tab), a.space_name) : (untag(clean(a.title), a, a.space_name) || a.program?.name || "")];
     }));
     const label = (a) => labels.get(a.address);
     const detail = new Map(list.map(a => [a.address, /^\d+$/.test(label(a)) ? null : label(a)]));
@@ -339,11 +377,12 @@ export default class Agents extends View {
         })
         .child(svg(`mods/workspace-chrome/${isPinned ? "pin-off" : "pin"}.svg`).size(13));
       // Under a space header the space goes without saying; an automatic tab number says nothing.
-      // Without a space header above (priority, pinned) the row names its space, and the pane's
-      // own title (OC | …) goes on the second line instead of machine and program facts.
+      // Without a space header above (priority, pinned) the row leads with the pane's own
+      // live title, and the space name goes on the second line instead of machine facts.
       const full = byPriority || isPinned;
-      const heading = full ? a.space_name || label(a) : more ?? (/^\d+$/.test(label(a)) ? a.program?.name || label(a) : label(a));
-      const subtitle = full && more && more !== heading ? more : null;
+      const ttl = label(a);
+      const heading = full ? more ?? (a.space_name || ttl) : more ?? (/^\d+$/.test(ttl) ? a.program?.name || ttl : ttl);
+      const subtitle = full && more && more !== a.space_name ? a.space_name : null;
       const text = v_flex().flex_1().min_w(0)
         .child(div().min_w(0).truncate().text_size(12).text_color(idle ? t.muted : t.foreground).child(heading))
         .when(Boolean(subtitle), el => el.child(div().min_w(0).truncate().text_size(11).text_color(t.dim).child(subtitle)));
