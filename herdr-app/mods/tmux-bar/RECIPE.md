@@ -60,6 +60,7 @@ Nothing else: no spaces list, no status bar, no Files/Changes panel, no `+` menu
 
 ## Watch out
 
+- **The Spaces title badge is split across two layers**: `tmux-spaces` sits in the body below the top bar, so its `mt(-8)` badge is clipped above the body line. With `sidebarTitle: true` on the tabs block, `tmux-bar` draws the matching upper half on the top bar's layer (same center/top/size/text, following the sidebar's width and hidden state), joining the pane's lower half. Removing either half leaves a cut-off badge.
 - **Separate files**: the layout is `layouts/tmux.json`, not inside the mod folder. Sharing this needs both the layout file and `mods/tmux-bar/`; the mod alone shows nothing.
 - **Two themes, one bar**: the bar reads `theme()`, so it always follows the shown theme. Do not hardcode hex values into `main.js` if a custom theme should keep working; add a `themes/<name>.json` and pick it instead.
 - **The gap is the canvas colour**: panes are `background`, the 4 px gaps show the root's `canvas`. A custom theme that makes those two colours equal hides the gap and leaves only the 1 px frames separating panes.

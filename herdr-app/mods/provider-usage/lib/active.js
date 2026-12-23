@@ -3,7 +3,7 @@
 
 import { panes, spaces } from "herdr";
 
-export const ORDER = ["claude", "codex", "opencode"];
+export const ORDER = ["claude", "codex", "antigravity", "opencode"];
 
 // The app reports agent programs in `app` and `program.key`; match either,
 // with a suffix for variants such as claude-code.
@@ -13,6 +13,7 @@ export function providerOf(p) {
   const hit = (s) => app === s || key === s || app.startsWith(`${s}-`) || key.startsWith(`${s}-`);
   if (hit("claude") || app === "claude-code") return "claude";
   if (hit("codex")) return "codex";
+  if (hit("antigravity") || hit("agy")) return "antigravity";
   if (hit("opencode") || hit("open-code")) return "opencode";
   return null;
 }

@@ -24,9 +24,11 @@ function find(node, id) {
 // layout() carries the file's px here, not a resize, so shared state is the
 // reliable source; the layout node is the fallback.
 const usageWidth = () => {
+  const node = find(layout(), "usage");
+  if (!node) return 0;
   const sharedWidth = shared("tmux.usageWidth");
   if (typeof sharedWidth === "number" && sharedWidth >= 0) return sharedWidth;
-  const fallback = find(layout(), "usage")?.size?.px ?? (Number(props()?.reserveLeft ?? 0) || 0);
+  const fallback = node?.size?.px ?? (Number(props()?.reserveLeft ?? 0) || 0);
   return Math.max(0, fallback);
 };
 
@@ -150,6 +152,7 @@ export default class TmuxBar extends View {
   // centre), and only then let the tab labels themselves shrink.
   fit(cx) {
     if (!this.width || !this.tabsNeeded) return;
+    if (!find(layout(), "usage")) return;
     const usage = usageWidth();
     const requested = Math.max(0, Number(props()?.reserveLeft ?? 0) || 0);
     const cap = requested || usage;
@@ -306,6 +309,15 @@ export default class TmuxBar extends View {
     // whole window even as that block shrinks.
     const reserve = usageWidth();
 
+    // The Spaces pane starts flush with the main pane so their top borders
+    // align; its title badge straddles that line but the bar's layer clips it.
+    // Draw the same badge here, on the bar, aligned with the pane's half below.
+    const sidebar = props()?.sidebarTitle ? find(layout(), "sidebar") : null;
+    const sidebarCollapsed = Number(sidebar?.size?.px ?? Infinity) < 160;
+    const sidebarTitle = Boolean(sidebar && sidebar.hidden !== true);
+    const sidebarWidth = Math.max(0, Number(sidebar?.size?.px ?? 0));
+    const badgeTop = (Number(find(layout(), "topbar")?.size?.px ?? 35) || 35) - 8;
+
     return (
       h_flex()
         .id("tmux-bar-root")
@@ -362,6 +374,10 @@ export default class TmuxBar extends View {
           .children(items)
           .when(Boolean(marker), (el) => el.child(marker)))
         .child(div().flex_1().min_w(0))
+        .when(sidebarTitle, (el) => el.child(
+          div().id("tmux-sidebar-title").absolute().left(0).top(badgeTop).w(sidebarWidth).h(16).flex().justify_center()
+            .child(div().h(16).px(6).bg(t.accent).text_size(11).font_semibold().text_color(t.accent_foreground).child(sidebarCollapsed ? "S" : "Spaces")),
+        ))
     );
   }
 }

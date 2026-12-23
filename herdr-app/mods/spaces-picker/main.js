@@ -228,7 +228,7 @@ export default class SpacesPicker extends View {
       .child(
         h_flex().h(1).flex_none().items_start()
           .child(div().flex_1().h(1).bg(t.border))
-          .child(div().h(16).mt(-8).px(6).rounded(3).bg(t.accent).text_size(11).font_semibold().text_color(t.accent_foreground).child(title))
+          .child(div().h(16).mt(-8).px(6).bg(t.accent).text_size(11).font_semibold().text_color(t.accent_foreground).child(title))
           .child(div().flex_1().h(1).bg(t.border)),
       )
       .child(div().h(8).flex_none())

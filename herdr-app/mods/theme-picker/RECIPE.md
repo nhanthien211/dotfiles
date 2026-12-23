@@ -8,7 +8,7 @@ A telescope-style theme picker in a centered dialog, the same shape as the layou
 
 A centered dialog 820 px wide and 70% of the window's height. Its frame is Herdr's dialog frame (the window behind is dimmed); the mod draws the panes inside with 8 px between the columns and 10 px around everything. The panes fill the dialog's height.
 
-- **Title badges**: each pane's top border is a 1 px `t.border` line with a gap in the middle. A 16 px badge straddles that gap: 6 px of horizontal padding, `rounded(3)`, a filled `t.accent` background, 11 px semibold `t.accent_foreground` text. The badge sits `mt(-8)` so half of it is above the line.
+- **Title badges**: each pane's top border is a 1 px `t.border` line with a gap in the middle. A 16 px badge straddles that gap: 6 px of horizontal padding, square corners, a filled `t.accent` background, 11 px semibold `t.accent_foreground` text. The badge sits `mt(-8)` so half of it is above the line.
 - **Left column**, 280 px, two boxes with 12 px between them:
   - **Themes** pane, 48 px fixed: the badge `Themes`, then a 32 px search row — a 14 px search icon in `t.dim` and an empty text field (no placeholder), inset 8 px.
   - **Results** pane, the rest of the height: the badge `Results`, then a scrolling list of the themes from `themes()` (presets first, then `themes/*.json`). A 34 px row is inset 2 px, `px(9)`, `rounded(7)`; it shows a swatch (the theme's `background` square with its `accent` bar inside, framed by its `border`), the name, and a check on the shown theme. The selected row is `t.selected`; the pointer `t.hover`. Clicking a row applies it. With no matches, the pane says `No matching theme`.

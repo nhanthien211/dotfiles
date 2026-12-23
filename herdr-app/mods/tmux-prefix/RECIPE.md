@@ -8,7 +8,7 @@ Press **Ctrl+Space** and a which-key panel opens at the bottom of the window, li
 
 A single telescope pane half the window wide, centered horizontally, its bottom edge 100 px above the window's bottom. It is drawn by the mod (`frame: "none"`): the root has only `pt(10)` so the badge has room above the line; the pane is capped at 1040 px and centered, and draws the `t.popover` background, side/bottom borders in `t.border`, rounded bottom corners, and a 12 px body. Text is 11.5 px.
 
-- **Title**: the `Actions` badge straddles the pane's top border, exactly like the pickers (16 px high, `mt(-8)`, `px(6)`, `rounded(3)`, `bg(t.accent)`, 11 px semibold `t.accent_foreground`). There is no separate title row, status line, or key-usage note.
+- **Title**: the `Actions` badge straddles the pane's top border, exactly like the pickers (16 px high, `mt(-8)`, `px(6)`, square corners, `bg(t.accent)`, 11 px semibold `t.accent_foreground`). There is no separate title row, status line, or key-usage note.
 - **Four relation columns**, left to right: `Spaces`, `Tabs`, `Panes`, `Tools`. Each heading is centered, 10.5 px semibold `t.dim`, with no icon. Rows are sorted by key alphabetically within each column.
 - Each row is 20 px with a 6 px gap: the key in 18 px bold `t.accent` (`←` `↓` `↑` `→` for the arrow keys, everything else literal), a 10 px chevron-right icon, the label in 12.5 px `t.foreground`, and a right-aligned `↻` (8 px, 9.5 px `t.dim`) on repeatable rows.
 - Columns share the pane width. On a narrow window the layer drops to three, two or one columns only when each readable column would be under 180 px; whole groups stack instead of splitting.

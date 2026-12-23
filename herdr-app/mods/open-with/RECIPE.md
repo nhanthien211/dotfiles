@@ -8,7 +8,7 @@ A telescope-style dialog that opens the current space's folder in a tool you pic
 
 A centered dialog 560 px wide and 55% of the window's height, on the theme's `popover` background with 10 px around everything. Its two telescope panes fill the height, with 12 px between them.
 
-- **Title badges**: each pane has a 1 px `border` line with a gap in the middle; a 16 px badge straddles the gap — 6 px horizontal padding, `rounded(3)`, filled `accent`, 11 px semibold `accent_foreground` text, `mt(-8)` so half sits above the line.
+- **Title badges**: each pane has a 1 px `border` line with a gap in the middle; a 16 px badge straddles the gap — 6 px horizontal padding, square corners, filled `accent`, 11 px semibold `accent_foreground` text, `mt(-8)` so half sits above the line.
 - **Open with** pane, fixed 48 px:
   - A 32 px search row: a 14 px `search.svg` in `dim`, then an empty input.
 - **Tools** pane, the rest of the dialog:

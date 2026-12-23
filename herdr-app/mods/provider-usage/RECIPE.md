@@ -1,20 +1,19 @@
 # Provider usage
 
-Claude, Codex and OpenCode usage in the top-right of the tmux bar. One segment
+Claude, Codex and OpenCode usage in the tmux sidebar (`Usage` pane): one row
 per provider running in the active space (any tab or pane, counted once),
 showing the provider's own logo, a `5h` label, a 30×4 usage bar with a pace
-tick, and `42% · 2h 10m`. Click or right-click a segment for a card with all
-three windows, plans, sources and a Refresh action.
+tick, and `42% · 2h 10m`. Clicking a row expands its detail inline (all three
+windows, source line) and clicking again collapses it — no popup.
 
 ![Provider usage](preview.png)
 
 ## What you see
 
-The mod is a 44 px block at the right end of the existing tmux top bar. It is
-right-aligned inside a block up to 580 px wide; the tmux tab bar shrinks that
-block when the tabs need room. The bar's background is `t.background` and the
-text is 11.8 px `t.muted`. A provider with several tabs or panes in the space
-still appears once.
+The mod is the last block of the tmux sidebar (replacing `tmux-commands` there,
+not removing that mod), with a centered `Usage` telescope badge. The pane is a
+vertical list of 28 px provider rows, each one line. A provider with several
+tabs or panes in the space still appears once.
 
 Each provider segment, left to right:
 
@@ -55,10 +54,10 @@ The click card is 340 px wide and as tall as its content (capped at 560):
 - Refresh every 30 s while `window()?.visible`, and immediately when the set
   changes. The bar pauses while the window is hidden.
 - A limit whose `resetsAt` is in the past reads 0% and loses its countdown.
-- Click or right-click a segment: `openOverlay({kind:"popup"})` at the pointer
-  with `{popup:true, active, snapshot, at}`. The clicked provider is first.
-  Esc or a click outside closes it. **Refresh** re-reads all active providers
-  and updates the same overlay.
+- Clicking a row toggles its inline detail underneath: the three limit rows
+  (label, bar, percent, reset), error/notes, and the source line. The caption
+  `PROVIDER USAGE` and the provider name are omitted. Clicking again collapses
+  it. No popup is opened.
 - The palette entry **Provider usage** runs `mod.open {name:"provider-usage"}`;
   that copy sees `props().overlay` with no snapshot and opens the same card.
 - A provider with no data shows the reason: a red `key expired` / `no key` on

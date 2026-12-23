@@ -353,7 +353,7 @@ export default class Agents extends View {
           .gap(4)
           .hover((s) => s.bg(t.hover))
           .on_click(() => run("pane.focus", { pane: a.pane }))
-          .when(a.focused, (el) => el.child(div().absolute().left(8).top(4).bottom(4).w(3).rounded(2).bg(t.accent)))
+          .when(a.focused, (el) => el.child(div().absolute().left(8).top(4).bottom(4).w(2).bg(t.accent)))
           .child(div().flex_1().min_w(0).whitespace_nowrap().text_right().text_color(a.focused ? t.foreground : t.muted).child(String(i + 1)))
           .child(h_flex().w(14).flex_none().items_center().justify_center().child(this.status(t, a, true)));
       }
@@ -404,7 +404,7 @@ export default class Agents extends View {
         })
         .on_click(() => run("pane.focus", { pane: a.pane }))
         // The focused agent gets a vertical accent bar in the gutter instead of a filled row.
-        .when(a.focused, (el) => el.child(div().absolute().left(0).top(4).bottom(4).w(4).rounded(2).bg(t.accent)))
+        .when(a.focused, (el) => el.child(div().absolute().left(0).top(4).bottom(4).w(3).bg(t.accent)))
         .when(Boolean(pic), el => el.child(div().id(`agent-fold-${a.address}`)
           .flex_none()
           .when(subs.length > 0, el => el.on_click((_e, cx) => {
@@ -509,9 +509,11 @@ export default class Agents extends View {
           .child(
             h_flex().h(1).flex_none().items_start()
               .child(div().w(inset).h(1).flex_none().bg(t.border))
+              .when(!collapsed, (el) => el.child(div().w(25).h(1).flex_none().bg(t.border)))
+              .child(div().flex_1().h(1).bg(t.border))
               .child(
                 div()
-                  .h(16).mt(-8).px(6).rounded(3).bg(t.accent)
+                  .h(16).mt(-8).px(6).bg(t.accent)
                   .text_size(11).font_semibold().text_color(t.accent_foreground)
                   .child(collapsed ? "A" : "Agents"),
               )

@@ -1,13 +1,13 @@
 // Pure formatting and small model helpers shared by the bar, the card and the
 // data adapters. No Herdr or GPUI imports here.
 
-export const NAMES = { claude: "Claude", codex: "Codex", opencode: "OpenCode" };
+export const NAMES = { claude: "Claude", codex: "Codex", antigravity: "Antigravity", opencode: "OpenCode" };
 
 // The short labels the reference bar uses.
 export const SHORT = { "5h": "5h", "7d": "wk", "30d": "mo" };
 
 // Windows with a known length, for the pace tick.
-export const WINDOW_MS = { "5h": 5 * 3600e3, "7d": 7 * 86400e3 };
+export const WINDOW_MS = { "5h": 5 * 3600e3, "7d": 7 * 86400e3, "wk": 7 * 86400e3 };
 
 // Seconds or milliseconds to milliseconds; null when not a number.
 export function ms(v) {
@@ -96,7 +96,7 @@ export function errorText(e) {
 
 // How much of a known-length window has elapsed; used for the bar's tick.
 export function elapsedPart(top, now) {
-  const duration = WINDOW_MS[top.label];
+  const duration = top.durationMs ?? WINDOW_MS[top.label];
   if (!duration || top.resetsAt == null) return null;
   return Math.min(1, Math.max(0, 1 - (top.resetsAt - now) / duration));
 }

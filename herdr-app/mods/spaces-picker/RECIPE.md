@@ -8,7 +8,7 @@ A telescope-style spaces picker in a centered dialog: the left `Spaces` pane lis
 
 A centered dialog 820 px wide and 70% of the window's height. Its frame is Herdr's dialog frame (the window behind is dimmed); the mod draws the panes inside with 8 px between the columns and 10 px around everything. The panes fill the dialog's height.
 
-- **Title badges**: each pane's top border is a 1 px `t.border` line with a gap in the middle. A 16 px badge straddles that gap: 6 px of horizontal padding, `rounded(3)`, a filled `t.accent` background, 11 px semibold `t.accent_foreground` text. The badge sits `mt(-8)` so half of it is above the line.
+- **Title badges**: each pane's top border is a 1 px `t.border` line with a gap in the middle. A 16 px badge straddles that gap: 6 px of horizontal padding, square corners, a filled `t.accent` background, 11 px semibold `t.accent_foreground` text. The badge sits `mt(-8)` so half of it is above the line.
 - **Spaces** pane, 300 px, full height:
   - A 34 px row per space, inset 2 px, `px(9)`, `rounded(7)`. Rows show, left to right: a 20 px jump-letter chip (outlined in `t.accent`, `rounded(5)`), an 18 px rounded Adobe-style monogram tile (`t.canvas` with a 1 px `t.border` outline, the space's colour for two uppercase letters; a branch icon instead for a worktree), the space name in 12.5 px (semibold when active), and the machine in `t.dim` for another computer.
   - Worktree spaces are nested under their main checkout with a 39 px indent and a branch icon.

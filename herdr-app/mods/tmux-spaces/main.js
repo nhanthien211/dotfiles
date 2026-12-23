@@ -174,7 +174,7 @@ export default class TmuxSpaces extends View {
           .gap(4)
           .items_center()
           .cursor_pointer()
-          .when(on, (el) => el.child(div().absolute().left(8).top(4).bottom(4).w(3).rounded(2).bg(t.accent)))
+          .when(on, (el) => el.child(div().absolute().left(8).top(4).bottom(4).w(2).bg(t.accent)))
           .hover((s) => s.bg(t.hover))
           .on_click(() => run("space.select", { id: p.id }))
           .on_mouse_down("right", (_e, cx) => {
@@ -200,7 +200,7 @@ export default class TmuxSpaces extends View {
         .rounded(6)
         .items_center()
         .cursor_pointer()
-        .when(on, (el) => el.child(div().absolute().left(0).top(4).bottom(4).w(4).rounded(2).bg(t.accent)))
+        .when(on, (el) => el.child(div().absolute().left(0).top(4).bottom(4).w(3).bg(t.accent)))
         .hover((s) => s.bg(t.hover))
         .when(this.pressed === p.id && this.over !== p.id, (el) => el.opacity(0.5))
         .when(this.pressed !== null && this.over === p.id && this.pressed !== p.id, (el) =>
@@ -278,7 +278,6 @@ export default class TmuxSpaces extends View {
     return v_flex()
       .size_full()
       .min_h(0)
-      .pt(8)
       .bg(t.chrome)
       .text_size(13)
       .child(
@@ -290,16 +289,17 @@ export default class TmuxSpaces extends View {
           .child(
             h_flex().h(1).flex_none().items_start()
               .child(div().w(inset).h(1).flex_none().bg(t.border))
+              .child(div().flex_1().h(1).bg(t.border))
               .child(
                 div()
-                  .h(16).mt(-8).px(6).rounded(3).bg(t.accent)
+                  .h(16).mt(-8).px(6).bg(t.accent)
                   .text_size(11).font_semibold().text_color(t.accent_foreground)
                   .child(collapsed ? "S" : "Spaces"),
               )
               .child(div().flex_1().h(1).bg(t.border))
               .child(div().w(inset).h(1).flex_none().bg(t.border)),
           )
-          .child(div().h(8).flex_none())
+          .child(div().h(16).flex_none())
           .child(body),
       );
   }
