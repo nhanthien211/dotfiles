@@ -26,7 +26,7 @@ rules are in **Cross-platform is required** below.
 | `tmux-prefix` | Which-key panel, one telescope pane | half-width popup, `frame: "none"`, centered, 100 px above the bottom |
 | `provider-usage` | Top-bar strip + detail card | strip lives in the top bar; card is a popup, `340` wide, height `150–560` |
 | `tmux-bar` | Top bar: tabs | full width, height comes from the layout |
-| `better-sidebar` | Spaces and agents sidebar in the `tmux` layout (`lists` view; vendored from munza/herdr-mods) | full width, height comes from the layout |
+| `better-sidebar` | Spaces sidebar in the `tmux` layout (vendored from munza/herdr-mods) | full width, height comes from the layout |
 | `tmux-spaces` | Spaces sidebar, above `tmux-agents` (previous sidebar; kept installed) | full width, height comes from the layout |
 | `tmux-agents` | Agents sidebar, between spaces and commands | full width, height comes from the layout |
 | `tmux-commands` | Commands sidebar, fixed at the bottom | full width, height comes from the layout |

@@ -109,8 +109,7 @@ then check it with `herdr-app check mods/<name>`.
 Better Sidebar is vendored from
 [munza/herdr-mods](https://github.com/munza/herdr-mods/tree/main/better-sidebar)
 into `herdr-app/mods/better-sidebar/` and used by the `tmux` layout's spaces
-block with `"view": "lists"` (spaces with their tabs and agents beneath, plus
-the Agents tab). Update the repo copy with `herdr-app/update-better-sidebar.sh`; it keeps
+block. Update the repo copy with `herdr-app/update-better-sidebar.sh`; it keeps
 any `settings` block saved in the installed `mod.json` (the same file through
 the symlink). A fresh clone only needs `link.sh` to restore the mod, layout and
 key binding.
