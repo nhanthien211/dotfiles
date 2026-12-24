@@ -67,14 +67,10 @@
               "min": 120,
               "max": 600,
               "content": {
-                "mod": "better-sidebar"
-              }
-            },
-            {
-              "id": "agents",
-              "type": "block",
-              "content": {
-                "mod": "tmux-agents"
+                "mod": "better-sidebar",
+                "props": {
+                  "view": "lists"
+                }
               }
             },
             {
