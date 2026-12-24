@@ -106,6 +106,14 @@ Getting a mod from herdr.dev: copy its `mods/<name>/` folder into
 `herdr-app/mods/`, run `link.sh`, merge any `keys.json` it ships into `keys.json`,
 then check it with `herdr-app check mods/<name>`.
 
+Better Sidebar is vendored from
+[munza/herdr-mods](https://github.com/munza/herdr-mods/tree/main/better-sidebar)
+into `herdr-app/mods/better-sidebar/` and used by the `tmux` layout's spaces
+block. Update the repo copy with `herdr-app/update-better-sidebar.sh`; it keeps
+any `settings` block saved in the installed `mod.json` (the same file through
+the symlink). A fresh clone only needs `link.sh` to restore the mod, layout and
+key binding.
+
 After a Herdr update, if you have changed any key binding, run:
 ```sh
 node ~/Documents/dotfiles/herdr-app/merge-keys.js

@@ -67,7 +67,7 @@
               "min": 120,
               "max": 600,
               "content": {
-                "mod": "tmux-spaces"
+                "mod": "better-sidebar"
               }
             },
             {
