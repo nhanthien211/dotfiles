@@ -39,6 +39,17 @@
               "sidebarTitle": true
             }
           }
+        },
+        {
+          "id": "commands",
+          "type": "block",
+          "size": {
+            "px": 84
+          },
+          "window_drag": true,
+          "content": {
+            "mod": "tmux-commands"
+          }
         }
       ],
       "resizable": false

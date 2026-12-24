@@ -1,19 +1,19 @@
-// Project discovery for tmux-commands: find the repository at or above the
-// focused terminal, list every package.json and C# project inside it, and turn
-// their scripts into runnable commands. C# solutions own their member projects:
-// one module per solution (build/test the solution, run/watch its runnable
-// members), with only projects not referenced by any solution standing alone.
-// Used by main.js; split out so the view code stays about the sidebar.
+// Project discovery for tmux-commands: find the repository that contains the
+// focused terminal, list every package.json and C# solution inside it, and turn
+// them into runnable commands. C# is solution-centric: one module per solution
+// (build and test the solution, run each executable member), with only projects
+// no solution references standing alone. Used by the top-bar button and the
+// menu popup, which share the per-repository result cache below through one JS
+// context.
 //
 // Cross-platform notes:
 // - repository files come from `git ls-files` (POSIX and Windows Git), so
-//   .gitignore does the pruning and nested submodules are included when the
+//   .gitignore prunes the tree and initialized submodules are included when the
 //   installed Git supports --recurse-submodules.
-// - a folder outside Git is scanned by `find` (macOS/Linux/remote) or
-//   PowerShell (local Windows). Both get a depth limit and skip generated
-//   folders such as node_modules, bin and obj.
 // - paths are normalized to "/" for matching and display, and turned back into
-//   native separators only when the local platform needs it.
+//   native separators only when the local platform needs it to read or run.
+// - `package.json` scripts use the package manager from `packageManager`, then
+//   the lockfile (bun, pnpm, yarn, npm), then npm.
 
 import { exec, focused, home, panes, readTextFile, spaces, window as appWindow } from "herdr";
 
@@ -23,6 +23,7 @@ const MAX_MODULES = 80;
 const MAX_COMMANDS = 80;
 const MAX_CS_PROJECTS = 20;
 const MAX_SOLUTIONS = 8;
+const FRESH_MS = 60000;
 
 const LOCKFILES = new Set([
   "package-lock.json",
@@ -50,6 +51,10 @@ const SKIP = new Set([
   ".cache",
   ".vs",
 ]);
+
+// Scripts npm runs by itself on install; a script starting with "//" is a
+// comment some authors put in package.json.
+const INSTALL_HOOKS = new Set(["preinstall", "install", "postinstall"]);
 
 const norm = (p) => String(p ?? "").replace(/\\/g, "/");
 const stripSlash = (p) => {
@@ -99,12 +104,55 @@ function relOf(root, path) {
   return p.replace(/^\.\/+/, "").replace(/^\/+/, "");
 }
 
-function excluded(rel) {
-  return norm(rel).split("/").some((part) => SKIP.has(part));
+/** The repository root containing `cwd` and its common Git directory, or null. */
+export async function findRepo(cwd, on) {
+  if (!cwd) return null;
+  const options = { cwd, timeout: 5000, ...(on ? { on } : {}) };
+  try {
+    const r = await exec("git", ["rev-parse", "--show-toplevel"], options);
+    if (r.code !== 0) return null;
+    const root = stripSlash(r.stdout.trim());
+    if (!root) return null;
+    let common = `${root === "/" ? "" : root}/.git`;
+    try {
+      const c = await exec("git", ["rev-parse", "--git-common-dir"], { ...options, cwd: root });
+      const raw = norm(c.code === 0 ? c.stdout.trim() : "");
+      if (raw) common = isAbsPath(raw) ? stripSlash(raw) : resolvePath(root, raw);
+    } catch {
+      // Keep the `<root>/.git` guess: the repository is still scannable.
+    }
+    return { root, common, name: repoName(root, common) };
+  } catch {
+    return null;
+  }
 }
 
-function psQuote(value) {
-  return `'${String(value).replace(/'/g, "''")}'`;
+function isAbsPath(p) {
+  return /^\//.test(p) || /^[A-Za-z]:\//.test(p);
+}
+
+/** Resolve a path relative to `base`, with `..` folded; both normalized to "/". */
+function resolvePath(base, rel) {
+  const b = stripSlash(base);
+  const lead = b.startsWith("/") ? "/" : "";
+  const parts = b.split("/").filter(Boolean);
+  for (const part of norm(rel).split("/")) {
+    if (!part || part === ".") continue;
+    if (part === "..") parts.pop();
+    else parts.push(part);
+  }
+  return `${lead}${parts.join("/")}`;
+}
+
+function repoName(root, common) {
+  const c = stripSlash(common);
+  const base = baseName(c);
+  if (base === ".git" || base.endsWith(".git")) {
+    const parent = c.split("/").slice(0, -1).join("/");
+    const name = baseName(parent);
+    if (name) return name;
+  }
+  return baseName(root);
 }
 
 /** The focused terminal's live folder and machine, or the active space's. */
@@ -122,33 +170,6 @@ export function where() {
         : null
       : active?.machine ?? null;
   return { cwd: pane?.cwd ?? f?.cwd ?? active?.folder ?? null, on: on ?? null };
-}
-
-/** A folder broad enough that a recursive scan should be opt-in (home, an
- *  ancestor of home, or a drive root). */
-export function isBroadFolder(path) {
-  const p = stripSlash(path).toLowerCase();
-  if (!p) return true;
-  if (p === "/" || /^[a-z]:$/.test(p)) return true;
-  const h = stripSlash(home()).toLowerCase();
-  return p === h || h.startsWith(`${p}/`);
-}
-
-/** The repository root containing `cwd`, or null. */
-export async function findRepo(cwd, on) {
-  if (!cwd) return null;
-  try {
-    const r = await exec("git", ["rev-parse", "--show-toplevel"], {
-      cwd,
-      timeout: 5000,
-      ...(on ? { on } : {}),
-    });
-    if (r.code !== 0) return null;
-    const root = r.stdout.trim();
-    return root || null;
-  } catch {
-    return null;
-  }
 }
 
 async function gitFiles(root, on) {
@@ -184,128 +205,23 @@ async function gitFiles(root, on) {
     .slice(0, MAX_FILES);
 }
 
-async function findFiles(root, on, depth) {
-  if (!on && isWindows()) return powershellFiles(root, depth);
-
-  const args = [
-    root,
-    "-maxdepth",
-    String(depth),
-    "-type",
-    "d",
-    "(",
-    "-name",
-    "node_modules",
-    "-o",
-    "-name",
-    ".git",
-    "-o",
-    "-name",
-    "bin",
-    "-o",
-    "-name",
-    "obj",
-    "-o",
-    "-name",
-    ".venv",
-    "-o",
-    "-name",
-    "venv",
-    "-o",
-    "-name",
-    "vendor",
-    "-o",
-    "-name",
-    "target",
-    "-o",
-    "-name",
-    "dist",
-    "-o",
-    "-name",
-    "coverage",
-    "-o",
-    "-name",
-    ".next",
-    "-o",
-    "-name",
-    ".nuxt",
-    "-o",
-    "-name",
-    ".turbo",
-    "-o",
-    "-name",
-    ".cache",
-    "-o",
-    "-name",
-    ".vs",
-    ")",
-    "-prune",
-    "-o",
-    "-type",
-    "f",
-    "(",
-    "-name",
-    "package.json",
-    "-o",
-    "-name",
-    "*.csproj",
-    "-o",
-    "-name",
-    "*.sln",
-    "-o",
-    "-name",
-    "*.slnx",
-    "-o",
-    "-name",
-    "pnpm-lock.yaml",
-    "-o",
-    "-name",
-    "yarn.lock",
-    "-o",
-    "-name",
-    "bun.lock",
-    "-o",
-    "-name",
-    "bun.lockb",
-    "-o",
-    "-name",
-    "package-lock.json",
-    ")",
-    "-print0",
-  ];
-
-  try {
-    const r = await exec("find", args, {
-      timeout: 20000,
-      ...(on ? { on } : {}),
-    });
-    return r.stdout.split("\0").filter(Boolean).slice(0, MAX_FILES);
-  } catch {
-    return [];
-  }
+function excluded(rel) {
+  return norm(rel).split("/").some((part) => SKIP.has(part));
 }
 
-async function powershellFiles(root, depth) {
-  const script = `
-$ErrorActionPreference = 'SilentlyContinue'
-$root = ${psQuote(root)}
-Get-ChildItem -LiteralPath $root -Recurse -Depth ${depth} -Force -File -ErrorAction SilentlyContinue |
-  Where-Object {
-    $_.FullName -notmatch '[\\\\/](node_modules|\\.git|bin|obj|\\.venv|venv|vendor|target|dist|coverage|\\.next|\\.nuxt|\\.turbo|\\.cache|\\.vs)[\\\\/]' -and
-    ($_.Name -eq 'package.json' -or $_.Extension -in '.csproj','.sln','.slnx' -or $_.Name -in @('pnpm-lock.yaml','yarn.lock','bun.lock','bun.lockb','package-lock.json'))
-  } |
-  Select-Object -First ${MAX_FILES} -ExpandProperty FullName`;
-  for (const exe of ["powershell.exe", "pwsh"]) {
-    try {
-      const r = await exec(exe, ["-NoProfile", "-NonInteractive", "-Command", script], {
-        timeout: 20000,
-      });
-      if (r.code === 0) return r.stdout.split(/\r?\n/).filter(Boolean);
-    } catch {
-      // Try the other PowerShell name.
-    }
-  }
-  return [];
+/** Whether a watched folder change touched a file the scan reads. */
+export function projectFileChange(paths) {
+  return (paths ?? []).some((p) => {
+    const s = norm(p);
+    const parts = s.split("/");
+    if (parts.slice(0, -1).some((part) => SKIP.has(part))) return false;
+    const base = parts[parts.length - 1] ?? "";
+    return (
+      base === "package.json" ||
+      /\.(csproj|sln|slnx)$/i.test(base) ||
+      LOCKFILES.has(base)
+    );
+  });
 }
 
 // A `Project(...) = "Name", "path", "{guid}"` line in a .sln file.
@@ -370,7 +286,6 @@ function classifyProject(rel, text) {
   return {
     name,
     exe: /<OutputType>\s*(Exe|WinExe)\s*</i.test(text) || web,
-    web,
     test:
       /<IsTestProject>\s*true\s*</i.test(text) ||
       /Microsoft\.NET\.Test\.Sdk/i.test(text) ||
@@ -458,13 +373,12 @@ async function planCs(root, on, groups) {
 }
 
 /**
- * Scans one root. `kind` "repo" uses Git's index (respecting .gitignore and
- * submodules); "folder" walks the tree with find/PowerShell. `prefer` is the
- * focused folder: it keeps that module in the candidate list even when a large
+ * Scans one repository root through Git's index. `prefer` is the focused
+ * folder: it keeps that module in the candidate list even when a large
  * repository has more modules than the cap.
  */
-export async function scanProjects(root, on, kind, depth = 5, prefer = null) {
-  const files = kind === "repo" ? await gitFiles(root, on) : await findFiles(root, on, depth);
+export async function scanProjects(root, on, prefer = null) {
+  const files = await gitFiles(root, on);
 
   const groups = new Map();
   for (const raw of files) {
@@ -545,11 +459,13 @@ async function buildModule(root, on, dir, group, plan) {
     const manager = pickPm(pkg, group.locks);
     if (commands.length === 0) pm = manager;
     for (const [name, body] of scripts.slice(0, MAX_COMMANDS)) {
+      if (name.startsWith("//") || INSTALL_HOOKS.has(name)) continue;
       if (commands.some((c) => c.name === name)) continue;
       commands.push({
         name,
         argv: commandFor(manager, name),
         kind: "js",
+        tool: "node",
         detail: body,
       });
     }
@@ -602,35 +518,28 @@ function csSolutionCommands(sln, manySolutions) {
       name: `dotnet build${suffix}`,
       argv: ["dotnet", "build", sln.abs],
       kind: "cs",
+      tool: "dotnet",
       detail: sln.rel,
     },
     {
       name: `dotnet test${suffix}`,
       argv: ["dotnet", "test", sln.abs],
       kind: "cs",
+      tool: "dotnet",
       detail: sln.rel,
     },
   ];
-  const runnables = sln.members.filter((p) => p.exe || p.web);
+  const runnables = sln.members.filter((p) => p.exe);
   const needSuffix = runnables.length > 1 || manySolutions;
   for (const project of runnables) {
     const s = needSuffix ? ` ${project.name}` : "";
-    if (project.exe) {
-      out.push({
-        name: `dotnet run${s}`,
-        argv: ["dotnet", "run", "--project", project.abs],
-        kind: "cs",
-        detail: project.rel,
-      });
-    }
-    if (project.web) {
-      out.push({
-        name: `dotnet watch${s}`,
-        argv: ["dotnet", "watch", "--project", project.abs, "run"],
-        kind: "cs",
-        detail: project.rel,
-      });
-    }
+    out.push({
+      name: `dotnet run${s}`,
+      argv: ["dotnet", "run", "--project", project.abs],
+      kind: "cs",
+      tool: "dotnet",
+      detail: project.rel,
+    });
   }
   return out;
 }
@@ -644,6 +553,7 @@ function csStandaloneCommands(projects, forceSuffix = false) {
       name: `dotnet build${suffix}`,
       argv: ["dotnet", "build", project.abs],
       kind: "cs",
+      tool: "dotnet",
       detail: project.rel,
     });
     if (project.exe) {
@@ -651,14 +561,7 @@ function csStandaloneCommands(projects, forceSuffix = false) {
         name: `dotnet run${suffix}`,
         argv: ["dotnet", "run", "--project", project.abs],
         kind: "cs",
-        detail: project.rel,
-      });
-    }
-    if (project.web) {
-      out.push({
-        name: `dotnet watch${suffix}`,
-        argv: ["dotnet", "watch", "--project", project.abs, "run"],
-        kind: "cs",
+        tool: "dotnet",
         detail: project.rel,
       });
     }
@@ -667,11 +570,52 @@ function csStandaloneCommands(projects, forceSuffix = false) {
         name: `dotnet test${suffix}`,
         argv: ["dotnet", "test", project.abs],
         kind: "cs",
+        tool: "dotnet",
         detail: project.rel,
       });
     }
   }
   return out;
+}
+
+// The bar and the menu are two copies of the mod in one JS context; the cache
+// and the in-flight scans live on globalThis so both read the same result.
+const STATE = (globalThis.tmuxCommandsScan ??= { scans: new Map(), pending: new Map() });
+
+function cacheKey(root, on) {
+  return `${on ?? ""}\u0000${stripSlash(root)}`;
+}
+
+/** The last finished scan for `root`, or null. */
+export function cachedScan(root, on) {
+  return STATE.scans.get(cacheKey(root, on)) ?? null;
+}
+
+export function isFresh(entry, maxAge = FRESH_MS) {
+  return Boolean(entry) && Date.now() - entry.at <= maxAge;
+}
+
+/** Scans `root` now, storing the result for the other copy; concurrent calls share one scan. */
+export async function scanShared(root, on, prefer = null) {
+  const key = cacheKey(root, on);
+  const pending = STATE.pending.get(key);
+  if (pending) return pending;
+  const job = (async () => {
+    try {
+      const modules = await scanProjects(root, on, prefer);
+      const entry = { at: Date.now(), modules, error: null };
+      STATE.scans.set(key, entry);
+      return entry;
+    } catch (e) {
+      const entry = { at: Date.now(), modules: [], error: String(e?.message ?? e) };
+      STATE.scans.set(key, entry);
+      return entry;
+    } finally {
+      STATE.pending.delete(key);
+    }
+  })();
+  STATE.pending.set(key, job);
+  return job;
 }
 
 /** The command as it would be typed, for tooltips. */

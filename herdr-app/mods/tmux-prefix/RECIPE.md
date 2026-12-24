@@ -12,7 +12,8 @@ A single telescope pane half the window wide, centered horizontally, its bottom 
 - **Four relation columns**, left to right: `Spaces`, `Tabs`, `Panes`, `Tools`. Each heading is centered, 10.5 px semibold `t.dim`, with no icon. Rows are sorted by key alphabetically within each column.
 - Each row is 20 px with a 6 px gap: the key in 18 px bold `t.accent` (`←` `↓` `↑` `→` for the arrow keys, everything else literal), a 10 px chevron-right icon, the label in 12.5 px `t.foreground`, and a right-aligned `↻` (8 px, 9.5 px `t.dim`) on repeatable rows.
 - Columns share the pane width. On a narrow window the layer drops to three, two or one columns only when each readable column would be under 180 px; whole groups stack instead of splitting.
-- Short list (16 rows): `Spaces` (J K s w), `Tabs` (c n p r), `Panes` (% : x z), `Tools` (e l o t). `?` switches to the full list (30 rows), adding the arrow focus keys to `Panes` and `0`–`9` to `Tabs`. Focus moves with the arrow rows only; the vim `h j k l` keys are deliberately not bound. There is no window action.
+- Short list (16 rows): `Spaces` (J K s w), `Tabs` (n p r), `Panes` (% : x z), `Tools` (c e l o t). `?` switches to the full list (30 rows), adding the arrow focus keys to `Panes` and `0`–`9` to `Tabs`. Focus moves with the arrow rows only; the vim `h j k l` keys are deliberately not bound. There is no window action.
+- `c` is `Commands` (`mod.open {name: "command-picker"}`): the command picker dialog for the focused repository. New tab has no prefix key.
 - `l` is `Layouts` (`mod.open {name: "layout-picker"}`): a two-column popup listing the layouts with their previews.
 - `t` is `Themes` (`mod.open {name: "theme-picker"}`): the same two-column popup for themes, with a color preview.
 - `e` is `Toggle sidebar` (`layout.toggle {id: "sidebar"}`): in the `tmux` layout it shows or hides the agents sidebar.
@@ -35,7 +36,7 @@ A single telescope pane half the window wide, centered horizontally, its bottom 
   - `pane(t, title, body)` draws the telescope frame: `t.popover` background, `border_l/r/b(1)` in `t.border`, rounded bottom corners, a 1 px top line split into two `flex_1` segments, and the badge between them. An 8 px spacer clears the badge. The pane is `max_w(1040)` and the body is `p(12)`, `gap(6)`: the grouped columns.
   - The root is `pt(10)` only; a centered `h_flex` holds the capped pane. The measured copy reopens at `{ x: (viewport.width - width) / 2, y: viewport.height - height - 100 }` with `width: 0.5`, so it is half the window and has a bottom inset.
   - A `cx.spawn` loop awaits `nextCommand()` forever: the `mod:tmux-prefix` Ctrl+Space binding arrives there and calls `send("ctrl+space")`. During `herdr-app check` it returns before focusing or starting that loop.
-  - Commands: `tab.new`, `tab.next`, `tab.prev`, `tab.select {index}`, `pane.split {direction}`, `pane.close`, `pane.go {direction}`, `pane.zoom`, `space.next`, `space.prev`, `layout.toggle {id}`, `mod.open {name}`.
+  - Commands: `tab.next`, `tab.prev`, `tab.select {index}`, `pane.split {direction}`, `pane.close`, `pane.go {direction}`, `pane.zoom`, `space.next`, `space.prev`, `layout.toggle {id}`, `mod.open {name}`.
   - Sends literal keys with `hc(["keys", <terminal>, <key>])`.
 - `keys.json` (this repo): `global.ctrl-space` and `terminal.ctrl-space` → `mod.open:tmux-prefix`; `mod:tmux-prefix.ctrl-space` → `tmux-prefix.send-prefix`. No `keys.json` ships in the mod folder.
 
@@ -51,8 +52,9 @@ A single telescope pane half the window wide, centered horizontally, its bottom 
 ## Done when
 
 - `herdr-app check mods/tmux-prefix` passes.
-- `Ctrl+Space` opens the panel half the window wide, centered, 100 px above the bottom, and pressing `c` creates a tab immediately; a long pause leaves the panel open.
+- `Ctrl+Space` opens the panel half the window wide, centered, 100 px above the bottom, and pressing `c` opens the Commands popup immediately; a long pause leaves the panel open.
 - `Ctrl+Space e` shows/hides the agents sidebar in the `tmux` layout (and Herdr's sidebar in `main`, same node id), then the panel closes.
+- `Ctrl+Space c` opens the `command-picker` dialog; the prefix panel closes.
 - `Ctrl+Space → → ←` moves focus two panes forward then one back, and the panel closes ~500 ms after the last key. `Ctrl+Space h` does nothing (the vim keys are unbound).
 - `Ctrl+Space l` opens the layout picker; ↑/↓ move, Enter switches layout, Esc closes it.
 - `Ctrl+Space t` opens the theme picker; ↑/↓ move, Enter applies, Esc closes it.

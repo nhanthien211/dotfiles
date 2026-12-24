@@ -26,7 +26,7 @@ const BINDINGS = [
   ["K", "Previous space", "space.prev", {}, true],
   ["s", "Spaces picker", "mod.open", { name: "spaces-picker" }],
   ["w", "Worktree flow", "mod.open", { name: "worktree-flow" }],
-  ["c", "New tab", "tab.new"],
+  ["c", "Commands", "mod.open", { name: "command-picker" }],
   ["r", "Rename tab", "tab.rename"],
   ["n", "Next tab", "tab.next"],
   ["p", "Previous tab", "tab.prev"],
@@ -51,9 +51,9 @@ const DIGITS = Array.from({ length: 10 }, (_, i) => String(i));
 // by key in `grouped()`.
 const GROUPS = [
   { label: "Spaces", keys: ["J", "K", "s", "w"] },
-  { label: "Tabs", keys: ["c", "r", "n", "p", ...DIGITS] },
+  { label: "Tabs", keys: ["r", "n", "p", ...DIGITS] },
   { label: "Panes", keys: ["%", ":", "x", "z", "left", "down", "up", "right"] },
-  { label: "Tools", keys: ["e", "l", "o", "t"] },
+  { label: "Tools", keys: ["c", "e", "l", "o", "t"] },
 ];
 
 // Arrows read better as arrows in a one-row-per-key panel.

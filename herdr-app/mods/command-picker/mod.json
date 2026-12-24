@@ -1,0 +1,9 @@
+{
+  "place": "none",
+  "title": "Commands picker",
+  "overlay": {
+    "kind": "dialog",
+    "width": 560,
+    "height": 0.55
+  }
+}

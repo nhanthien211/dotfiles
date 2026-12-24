@@ -1,4 +1,9 @@
 {
   "place": "none",
-  "title": "Commands"
+  "title": "Commands",
+  "overlay": {
+    "kind": "popup",
+    "width": 380,
+    "height": 440
+  }
 }
