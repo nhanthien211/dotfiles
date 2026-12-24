@@ -1,273 +1,212 @@
 # Provider usage
 
-Claude, Codex and OpenCode usage in the tmux sidebar (`Usage` pane): one row
-per provider running in the active space (any tab or pane, counted once),
-showing the provider's own logo, a `5h` label, a 30×4 usage bar with a pace
-tick, and `42% · 2h 10m`. Clicking a row expands its detail inline (all three
-windows, source line) and clicking again collapses it — no popup.
+Claude, Codex, Antigravity and OpenCode usage in the tmux sidebar (`Usage`
+pane): one row per provider running in the active space (any tab or pane,
+counted once), showing the provider's own logo, its name, plan tag, the top
+limit's percent and time to reset, and a chevron. Clicking a row expands its
+detail inline (every limit as a labeled bar row, plus error/notes) and clicking
+again collapses it — no popup.
 
 ![Provider usage](preview.png)
 
 ## What you see
 
 The mod is the last block of the tmux sidebar (replacing `tmux-commands` there,
-not removing that mod), with a centered `Usage` telescope badge. The pane is a
-vertical list of 28 px provider rows, each one line. A provider with several
-tabs or panes in the space still appears once.
+not removing that mod), with a centered `Usage` telescope badge. When the
+sidebar is narrow (`width < 160`), the badge collapses to `U` and the side
+insets drop to 0. The pane is a vertical list of 28 px provider rows, each one
+line when collapsed. A provider with several tabs or panes in the space still
+appears once.
 
-Each provider segment, left to right:
+### Collapsed row
 
-- **Icon** — 13 px, full brand color: `icons/claude.svg` (`#D97757`),
-  `icons/codex.svg` (blue gradient knot), `icons/opencode-white.svg` on dark
-  or `icons/opencode-black.svg` on light. Chosen from `settings().dark`.
-- **Label** — `5h` in 10.5 px `t.dim`; `wk` for a weekly fallback, `mo` for a
-  monthly fallback.
-- **Bar** — 30 px wide, 4 px high, rounded 2, track `t.border`. The fill is
-  `colorFor(percent)` and its width is `Math.round(30 × percent / 100)` px, so
-  a 1% reading can round to 0 px. A 1 px `t.foreground` tick at 75% opacity,
-  running from -2 to +6 px, marks how much of the window's time has passed.
-  It is drawn for 5h and weekly; monthly has no fixed length.
-- **Text** — `42% · 2h 10m` in the level color, `whitespace_nowrap`. The time
-  only appears when `resetsAt` exists. Time format: `<1m`, `12m`, `2h 10m`,
-  `3d 4h`.
-- **Gap** — 6 px between every element: icon, label, bar, percentage, dot and time. Providers are 10 px apart around the 1 px divider.
+Left to right:
 
-Providers are separated by a 1 px × 14 px `t.border` divider; the root has
-12 px side padding, 10 px gaps and `overflow_hidden`. Color thresholds:
-`<70` `t.ansi2`, `70–89` `t.ansi3`, `≥90` `t.ansi1`.
+- **Identity** — a fixed 106 px group: 13 px full-color brand icon (`claude`,
+  `codex`, `antigravity`, and OpenCode's white mark on dark / black on light
+  via `settings().dark`), provider name at 13.5 px `t.foreground` (truncated),
+  and the plan tag (`Go`, `Plus`, `Pro`, `Free`, …) at 9.5 px `t.accent` on a
+  rounded `t.raised` pill.
+- **Spacer** — `flex_1()` fills the remaining space between the identity/plan
+  tag and the right-side group.
+- **Percent** — the top limit's percentage (5h when present, otherwise the
+  first limit) in `colorFor(percent)`. With no limit it shows the provider's
+  short error (e.g. `key expired`, `no key`) in `t.ansi1`, or a dim `—`.
+- **Reset** — a fixed 46 px right-aligned slot at 11 px `t.dim`; `2h 10m`,
+  `limit hit`, or `—`. Time format: `<1m`, `12m`, `2h 10m`, `3d 4h`. Empty
+  when there is no limit.
+- **Chevron** — 8 px box, 9 px `chevron-right.svg` (dim), slides to
+  `chevron-down.svg` when expanded.
 
-The click card is 340 px wide and as tall as its content (capped at 560):
+There is **no usage bar** in the collapsed row. Colors: `<70` `t.ansi2`,
+`70–89` `t.ansi3`, `≥90` `t.ansi1`.
 
-- Caption `PROVIDER USAGE` 10 px semibold `t.dim`, with `Ns ago` at the right.
-- Per provider: name 12 px `t.foreground`, plan 10.5 px `t.dim`, an `!` if
-  there is an error, then up to three rows. A row: 34 px label, a flex bar
-  4 px high on `t.raised`, a 36 px right-aligned percent, a 64 px reset
-  (`↻ 2h 10m`, `limit hit`, or `—`). Rows are 19 px high.
-- Below the rows: the error in `t.ansi1`, a note/info in `t.dim`, and
-  `source · 1m ago` in 9.5 px `t.dim`.
-- Footer: `Click outside or Esc to close` and an accent `Refresh`.
+### Expanded row
+
+Clicking the row toggles it open. The header keeps the identity (icon, name,
+plan tag) and spacer, swaps the right group for the down chevron, and adds one
+24 px row per limit underneath:
+
+```
+[label 78] [flex bar 4px + pace tick] [percent 34, right] [reset 46, right]
+```
+
+- Label in 12 px `t.muted`: `5-hour`, `Weekly`, `Monthly`, `Weekly · Opus`,
+  `Weekly · Sonnet`, `Spend limit`, or an Antigravity variant such as
+  `others 5h`.
+- Bar is 4 px high, rounded 2, track `t.border`, fill in `colorFor(percent)`
+  at the limit's percentage width. A 1 px `t.foreground` tick at 75% opacity,
+  running from -2 to +6 px, marks the elapsed share of the window for 5h and
+  weekly windows (monthly has no fixed length so no tick).
+- Percent 12 px in its level color; reset 11 px `t.dim`, right-aligned, showing
+  `limit hit` when rate-limited with no reset time.
+- Below the rows, any error (`t.ansi1`), note, or info line at 10 px `t.dim`
+  (e.g. `Local 7d: 12.3M in · …` from OpenCode stats).
+
+Rows are separated by a 1 px `t.border` top border on every row after the
+first. The root is `bg(t.chrome)`, `pt(8)`, with the standard telescope border
+(left/right/bottom) and an inline refresh button (`refresh.svg`, 18×16) on the
+top border at the right when not collapsed.
 
 ## How it behaves
 
 - The provider set is the active space's panes, across every tab. Two OpenCode
   panes are one OpenCode segment. Switching space recomputes immediately.
-- Refresh every 30 s while `window()?.visible`, and immediately when the set
-  changes. The bar pauses while the window is hidden.
+- Refresh every 30 s while `window()?.visible`; pause while hidden. The top
+  border button refreshes all active providers immediately with a 30 s
+  cooldown and spins while loading.
 - A limit whose `resetsAt` is in the past reads 0% and loses its countdown.
-- Clicking a row toggles its inline detail underneath: the three limit rows
-  (label, bar, percent, reset), error/notes, and the source line. The caption
-  `PROVIDER USAGE` and the provider name are omitted. Clicking again collapses
+- Clicking a row toggles its inline detail underneath; clicking again collapses
   it. No popup is opened.
-- The palette entry **Provider usage** runs `mod.open {name:"provider-usage"}`;
-  that copy sees `props().overlay` with no snapshot and opens the same card.
-- A provider with no data shows the reason: a red `key expired` / `no key` on
-  the bar, or a dim `—`. No provider in the space shows a dim `—` with a
-  tooltip.
-- Claude: the card says `No Claude data. Set up helpers/claude-statusline.sh.`
-  until Claude Code has run with that status line.
-- OpenCode: live data comes from the Go usage endpoint; failures fall back to
-  the local server route and then `opencode stats` (card only).
+- Claude and Codex are not installed on every machine; their rows only appear
+  when a pane in the active space runs them.
+- A provider with no data shows the reason at the right: a red short error
+  (`key expired`, `no key`) or a dim `—`, and the full error/note in the
+  expanded detail.
+- OpenCode: live data comes from the Go usage endpoint; on failure the local
+  OpenCode server route is tried, then on a deep refresh `opencode stats
+  --json --days 7` supplies local 7-day tokens/cost in the detail line.
 
 ## Built from
-
-The layout in `layouts/tmux.json`:
-
-```json
-{
-  "id": "topbar", "type": "row", "size": { "px": 44 },
-  "resizable": false, "window_drag": true, "background": "background",
-  "children": [
-    { "id": "tabs", "type": "block", "size": { "weight": 1 },
-      "content": { "mod": "tmux-bar", "props": { "reserveLeft": 580 } } },
-    { "id": "usage", "type": "block", "size": { "px": 580 },
-      "min": 0, "max": 580,
-      "content": { "mod": "provider-usage" } }
-  ]
-}
-```
-
-The root column also sets `"resizable": false`. That stops a drag on the bar's
-bottom edge from changing its height and a drag between tabs and usage from
-changing their widths. Empty bar space still moves the window.
-
-The bar reports its measured width with `on_size_change` and
-`setShared("tmux.usageWidth", width)`. `mods/tmux-bar` reserves that live width
-so the tabs stay centred while this block shrinks; the layout's `px` is only the
-opening size. Keep the report, or the tab bar reserves 580 px and squeezes the
-tabs.
 
 `mod.json`:
 
 ```json
 {
-  "place": "none", "size": 30,
+  "place": "none",
+  "size": 30,
   "overlay": { "width": 360, "height": 300 },
-  "palette": [{ "title": "Provider usage", "command": "mod.open",
-    "args": { "name": "provider-usage" }, "words": "claude codex opencode limits" }]
+  "palette": [
+    {
+      "title": "Provider usage",
+      "command": "mod.open",
+      "args": { "name": "provider-usage" },
+      "words": "claude codex opencode limits"
+    }
+  ]
 }
 ```
 
 Files:
 
 ```
-main.js                 View: init, load/refresh, openDetail, render
+main.js                 View: init, load/refresh, toggle expanded rows, render
 lib/mod.js              MOD = "provider-usage"
-lib/format.js           ms, pct, colorFor, left, ago, count, windowLabel,
-                        planName, live, sourceLine, errorText, elapsedPart
+lib/format.js           NAMES, left, ago, count, colorFor, windowLabel,
+                        planName, live, sourceLine, errorText, elapsedPart, ms, pct
 lib/active.js           ORDER, providerOf, detectActive
-lib/data.js             readClaude, readCodex, readOpenCode, readAll, key lookup
-ui/bar.js               bar(), segment(), usageBar(), iconFor()
-ui/card.js              card(), popupHeight()
-helpers/claude-statusline.sh
-icons/claude.svg, codex.svg, opencode-white.svg, opencode-black.svg
+lib/data.js             readClaude, readCodex, readAntigravity, readOpenCode,
+                        readAll, key lookup
+ui/bar.js               pane(), providerItem(), providerRow(), limitRow(),
+                        limitBar(), iconFor(), planTag(), chevron(), refreshButton()
+ui/card.js              detail() — error/note/info lines under an expanded row
+helpers/claude-usage.sh      Claude CLI usage probe
+helpers/claude-statusline.sh status-line cache writer/fallback
+helpers/codex-limits.sh      Codex app-server probe
+helpers/agy-limits.sh        Antigravity (agy /usage + tier) probe
+helpers/opencode*.sh         OpenCode credential/usage probes
+icons/claude.svg, codex.svg, opencode-white.svg, opencode-black.svg,
+      refresh.svg (plus antigravity.svg from workspace-chrome/icons)
 ```
 
-Herdr and GPUI imports: `View, div, image`, `h_flex, v_flex`;
-`checking, exec, home, openOverlay, panes, props, readTextFile, settings,
-spaces, theme, window`.
+Herdr and GPUI imports: `View, div, image, svg`; `h_flex, v_flex`;
+`checking, layout, theme, window` in `main.js`; `appHome, exec, home,
+readTextFile` in `data.js`; `panes, spaces` in `active.js`; `settings` in
+`bar.js`.
 
-Data sources:
+Data sources (all read-only):
 
-- **Claude** — `~/.cache/herdr-provider-usage/claude.json`, written by
+- **Claude** — `helpers/claude-usage.sh` (Claude CLI control-protocol
+  `get_usage`) first; falls back to `~/.cache/herdr-provider-usage/claude.json`
+  or `~/.cache/over9k/usage/claude.json`, written by
   `helpers/claude-statusline.sh` from Claude Code's status-line stdin
-  (`rate_limits.five_hour`, `seven_day`, optional `seven_day_opus`,
-  `seven_day_sonnet`, `spend_limit`). Also reads
-  `~/.cache/over9k/usage/claude.json`.
-- **Codex** — newest `${CODEX_HOME:-$HOME/.codex}/sessions/*/*/*/*.jsonl`,
-  last `rate_limits`; classify by `window_minutes` (300 = 5h, 10080 = 7d,
-  43200 = 30d). The shell prints the file mtime and the line; JS parses it.
-- **OpenCode** — `GET https://opencode.ai/inference/go/v1/usage` with the
-  `Authorization: Bearer` key. Read the v2 key from
-  `~/.local/share/opencode/opencode.db`:
+  (`five_hour`, `seven_day`, optional `seven_day_opus`, `seven_day_sonnet`,
+  `spend_limit`).
+- **Codex** — `helpers/codex-limits.sh` (app-server rate limits) first; falls
+  back to the newest `${CODEX_HOME:-$HOME/.codex}/sessions/*/*/*/*.jsonl`,
+  last `rate_limits` line, classified by `window_minutes` (300 = 5h,
+  10080 = 7d).
+- **Antigravity** — `helpers/agy-limits.sh tier` (`agy` /usage plus plan tier);
+  maps `remaining_fraction` to used percent and sorts `gemini-5h`,
+  `gemini-weekly`, `3p-5h`, `3p-weekly`.
+- **OpenCode** — `GET https://opencode.ai/zen/go/v1/usage` (fallback
+  `https://opencode.ai/inference/go/v1/usage`) with `Authorization: Bearer`
+  from the v2 credential table in `~/.local/share/opencode/opencode.db`.
 
   ```sh
   sqlite3 -json ~/.local/share/opencode/opencode.db \
     "select integration_id, active, value from credential;"
   ```
 
-  Prefer `integration_id = "opencode"` (the Console key the Go endpoint
-  accepts), then `opencode-go`. Fallbacks: `opencode api credential.list`,
-  v1 `auth.json`, `OPENCODE_API_KEY`, `opencode api
-  experimental.usage.limits`, `opencode stats --json --days 7`. The key is
-  cached 5 minutes; a 401 clears it.
+  Prefer `integration_id = "opencode"` (Console key), then `opencode-go`;
+  fall back to `opencode api credential.list`, v1 `auth.json`,
+  `OPENCODE_API_KEY`, the OpenCode server `api experimental.usage.limits`
+  route, then `opencode stats --json --days 7` on a deep refresh.
 
-Every external step is capped: `race(exec(...), cx, ms, label)` uses
-`cx.sleep`, not a host timeout alone. The first OpenCode load also caches
-`~/.opencode/bin/opencode` if present.
+Every external step is capped: `race(promise, cx, ms, label)` uses `cx.sleep`.
+`data.js` never writes files and never renders the key.
 
-Art: the three SVGs are full color; Claude and Codex are LobeHub marks (MIT),
-OpenCode is its mark via Simple Icons (CC0). See `LICENSES.md` and
-`LICENSE-LobeHub.txt`.
+Art: Claude, Codex and OpenCode are full-color brand marks; see `LICENSES.md`
+and `LICENSE-LobeHub.txt`.
 
 ## Watch out
 
-- The block is up to 580 px for three providers at 11.8 px. The tmux tab bar
-  shrinks it (down to 0) before the tabs shrink; `justify_end` and
-  `overflow_hidden` keep the rightmost content visible and clip from the left.
-  The reported `tmux.usageWidth` must stay live — the layout's `px` is only the
-  opening size and `reserveLeft` is the cap.
-- `resizable: false` on the root and `topbar` is what prevents accidental
-  height/width drags. The `body` row remains resizable for the sidebar.
-- The bar fill rounds to whole pixels; at 1% the fill may be 0 px. The tick
-  still shows the window's elapsed time.
-- The card height must be passed to `openOverlay`. The formula in
-  `popupHeight` accounts for the root gaps, caption, footer, provider rows,
-  notes and slack; a wrong value clips the footer or leaves a gap.
-- Popups are separate mod copies. `init` must branch on `props().popup` /
-  `props().overlay` and skip the 30 s timer and load, or each popup starts its
-  own polling. The popup still does one refresh for the card.
-- Claude and Codex are not installed on every machine; their segments only
-  appear when a pane in the active space runs them and their local data exists.
-- Claude needs the status line bridge. Do not overwrite `~/.claude/settings.json`
-  in code; the README shows the one-line setup. The helper prints a compact
-  fallback and chains an existing command saved in
-  `~/.cache/herdr-provider-usage/statusline-prev`.
-- OpenCode v2 credentials are in SQLite, not `auth.json`. The `auth.json` key
-  may be expired while the Console credential still works. The database may be
-  in WAL mode; a read-only query is enough.
+- Collapsed rows have no bar: the identity block is fixed (`ID_W = 106`), then
+  `flex_1()`, then percent, right-aligned reset (`TIME_W = 46`) and the chevron.
+  Do not put a bar back in the collapsed row.
+- Expanded rows and collapsed headers share the same `providerRow`; the open
+  branch only appends a spacer and a down chevron.
+- `limitBar` uses `absolute()` inside a `relative()` parent; keep the height at
+  4 px and the tick's `top(-2).h(8)` or it will clip.
+- `main.js` guards side effects with `checking()`, polls only while the window
+  is visible, and uses `cx.timer.every`, never `setTimeout`.
+- The narrow-sidebar collapse threshold is `sidebar.size.px < 160`; it switches
+  the badge from `Usage` to `U` and zeroes the border insets.
+- Claude needs the status-line bridge or CLI helper. Do not overwrite
+  `~/.claude/settings.json` in code; the README shows the setup.
+- OpenCode v2 credentials live in SQLite, in WAL mode; a read-only query is
+  enough. A 401 clears nothing in code — candidates are re-read each load.
 - Icons keep their own colors, so a light theme needs the black OpenCode mark.
   The white/black choice is `settings().dark === false`.
-- The popup overlay in `mod.json` is 360×300; `mod.open` uses that fixed size
-  and scrolls, while a click popup uses `popupHeight`.
-- `usageBar` uses `absolute()` inside a `relative()` parent; keep the height at
-  4 px and the tick's `top(-2).h(8)` or it will clip.
 - The mod reads files outside its folder and runs `sqlite3`, `sh`, `ls`,
-  `stat`, `grep`, `opencode`, and one `fetch` to `opencode.ai`. It never
-  writes files and never renders the key.
+  `stat`, `grep`, `opencode`, and `fetch` to `opencode.ai`. It never writes
+  files and never renders the key.
+- Cross-platform follow-up is still open: `helpers/*.sh` assume POSIX shells
+  and paths (`~/.cache`, `~/.local/share`, `~/.codex`); a Windows port should
+  branch on `window()?.platform`. Keep the `checking()` guards and the 30 s
+  visible-window poll.
 
 ## Done when
 
-- `herdr-app check ~/.config/herdr-app/mods/provider-usage` and
-  `herdr-app check ~/.config/herdr-app/mods/tmux-bar` pass.
-- The tmux top bar is 44 px, `resizable: false` on the root and topbar, and
-  the tab group is centred on the whole window.
-- With an OpenCode pane in the active space, the segment shows the white
-  OpenCode mark, `5h`, a 30×4 bar, a tick, and `N% · Nh Nm`; the percentage is
-  green below 70, yellow from 70, red from 90.
-- Two OpenCode panes in one space still show one OpenCode segment; switching
-  space changes the set.
-- Clicking/right-clicking a segment opens the 340 px card with all three
-  windows for that provider, the plan, source age, and Refresh; the footer is
-  not clipped. Esc/outside closes it.
-- The palette's **Provider usage** entry opens the same card as an overlay.
-- OpenCode live data shows the Go API numbers; a missing/expired key shows the
-  reason and the card offers local 7-day tokens/cost after Refresh.
-- With Claude's status line configured, Claude shows 5h and 7d after a turn;
-  without it, Claude shows the setup note.
-- With Codex, its newest session's 5h/7d limits show; no session shows the
-  Codex note.
-- No provider in the space leaves a dim `—`; no errors in `herdr-app status`.
-
-## Windows / cross-platform follow-up
-
-The mod is written for macOS/Linux today. If it is used on Windows, read
-`window()?.platform` and branch the data layer; the bar and card UI are
-platform-neutral. Keep the `checking()` guard and the 30 s visible-window poll.
-
-### Paths
-
-- `lib/data.js:23-24` reads Claude from `home()/.cache/...`. Windows normally
-  has no `~/.cache`; prefer `%LOCALAPPDATA%\herdr-provider-usage\claude.json`
-  (and optionally `%USERPROFILE%\.cache\...` for Git Bash users). Update
-  `helpers/claude-statusline.sh` — or add a PowerShell equivalent — so the
-  writer and reader agree on the same location.
-- `lib/data.js:187` reads `home()/.local/share/opencode/auth.json`; on Windows
-  the OpenCode data is usually under `%LOCALAPPDATA%\opencode` or
-  `%APPDATA%\opencode`. Add both candidates.
-- `lib/data.js:209` looks for `home()/.opencode/bin/opencode`; on Windows the
-  binary is `opencode.exe` on `PATH` (or under `%LOCALAPPDATA%\Programs`). Use
-  `where`/`Get-Command` plus the Windows install folders.
-- `lib/data.js:148` calls `sqlite3` with the `.local/share` database. Use
-  `sqlite3.exe` (or the bundled SQLite) and the Windows database path; fall
-  back to the `opencode` CLI when the database or tool is absent.
-- `home()` and `CODEX_HOME` can contain `\`. Use a join helper or
-  `path.join`-style behavior instead of string concatenation with `/`.
-
-### Shell probes
-
-- `lib/data.js:82-89` reads Codex with `ls -t`, `stat -f/-c` and `grep` inside
-  `sh -c`. Windows has no `sh`. Replace it with JS:
-  - find the newest session with `fs.readdir`/`fs.stat` under
-    `%CODEX_HOME%` (default `%USERPROFILE%\.codex\sessions`);
-  - read the file with `readTextFile`;
-  - take the last line containing `"rate_limits"` in JS.
-  This also removes the `stat`/`grep` platform difference on macOS/Linux.
-- `lib/data.js:195` reads `$OPENCODE_API_KEY` through `sh -c`. Use
-  `powershell -NoProfile -Command "$env:OPENCODE_API_KEY"` on Windows, or a
-  platform helper; never log the key or put it in a toast.
-- If Codex uses a non-default `CODEX_HOME`, read it with the same platform
-  helper rather than relying on the shell's expansion.
-
-### Other follow-ups from the audit
-
-- `mod.json` declares `360 × 300`, but `main.js:108-109` opens the click card
-  at `340 × popupHeight()`. Opening from the palette and from the bar therefore
-  gives different cards. Use one sizing function; if the palette should show
-  the same card, give `mod.json` a matching default or route both through
-  `openOverlay`.
-- `ui/card.js:93-106` keeps a caption and a
-  `Click outside or Esc to close` + `Refresh` footer. The new AGENTS treats
-  that as a legacy exception. If no-header/footer becomes strict, move
-  `Refresh` inline with the content and drop the footer/caption.
-- The port still needs the platform's file readers and `sqlite3`/`opencode`
-  tools; keep the “No Claude data” and “no key” notes accurate on Windows.
+- `herdr-app check ~/.config/herdr-app/mods/provider-usage` passes.
+- With an OpenCode pane in the active space, the collapsed row shows the
+  OpenCode mark, `OpenCode`, the `Go` tag, a spacer, `N%`, reset time, and a
+  right chevron — no bar. Percentage is green below 70, yellow from 70, red
+  from 90.
+- Clicking the row expands aligned limit rows (label, bar + tick, percent,
+  reset); clicking again collapses it.
+- Two OpenCode panes in one space still show one row; switching space changes
+  the set.
+- The refresh button on the top border reloads with a cooldown and spinner.
+- No provider in the space leaves the dim "No Claude, Codex, Antigravity or
+  OpenCode in this space." message, and no errors in `herdr-app status`.

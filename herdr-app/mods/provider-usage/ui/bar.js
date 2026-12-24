@@ -1,5 +1,5 @@
 // The sidebar Usage pane in the Usage Limits style.
-// Collapsed: [icon] [provider + plan] [5h] [bar + pace tick] [percent] [reset] [chevron]
+// Collapsed: [icon] [provider + plan] ......... [percent] [reset] [chevron]
 // Expanded: the header keeps only icon, provider, plan and a down chevron;
 // every limit (5-hour, Weekly, Monthly) is listed below as an aligned row of
 // [label] [bar + pace tick] [percent] [reset].
@@ -156,19 +156,14 @@ function providerRow(t, id, d, now, open, onToggle) {
   }
 
   return row
+    .child(div().flex_1())
     .when(Boolean(top), (el) =>
       el
-        .child(div().flex_1())
-        .child(limitBar(t, top, now, 42))
-        .child(div().flex_1())
         .child(div().flex_none().text_size(12.5).text_color(color).child(`${top.percent}%`))
         .child(div().w(TIME_W).flex_none().flex().justify_end().text_size(11).text_color(t.dim).child(resetText(top, now))),
     )
     .when(!top, (el) =>
       el
-        .child(div().flex_1())
-        .child(div().w(42).h(4).rounded(2).bg(t.border).flex_none())
-        .child(div().flex_1())
         .child(div().flex_none().text_color(color).child(d?.error ? (d.short ?? "!") : "—"))
         .child(div().w(TIME_W).flex_none()),
     )
