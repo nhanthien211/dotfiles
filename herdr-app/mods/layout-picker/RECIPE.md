@@ -61,5 +61,5 @@ A centered dialog 820 px wide and 70% of the window's height. Its frame is Herdr
 - Typing `term` leaves `Terminals`; pressing Enter switches there and closes the dialog. Arrowing to another layout and pressing Enter also switches there. Esc closes; clicking a row switches.
 - The list shows Herdr's titles (`Herdr`, `Terminals`, `Herdr 98`) with the file names (`main`, `terminals`, `win98`) in dim; searching either works.
 - The shown layout has the accent dot and semibold title; ↑/↓ wraps and changes the preview.
-- `tmux` shows the screenshot `mods/tmux-bar/preview.png`, `herdr-tui` and `win98` show their SVGs, and `main`/`terminals` show `layouts/previews/main.png` / `layouts/previews/terminals.png` (or `No preview` before those files exist).
+- `tmux` shows the screenshot `mods/tmux-bar/preview.png`, `win98` shows its SVG, and `main`/`terminals` show `layouts/previews/main.png` / `layouts/previews/terminals.png` (or `No preview` before those files exist). Personal layouts with a `preview` field show that image.
 - `herdr-app status` reports `errors: []` while the dialog is open.

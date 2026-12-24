@@ -6,7 +6,10 @@
     -200,
     -200
   ],
-  "theme": "catppuccin-mocha",
+  "theme": {
+    "light": "win98",
+    "dark": "atom-one-dark"
+  },
   "background": "canvas",
   "gap": 0,
   "terminal_padding": [
@@ -49,11 +52,11 @@
           "id": "sidebar",
           "type": "column",
           "size": {
-            "px": 232
+            "px": 247
           },
           "min": 44,
           "max": 480,
-          "hidden": true,
+          "hidden": false,
           "background": "chrome",
           "resizable": false,
           "gap": 12,
