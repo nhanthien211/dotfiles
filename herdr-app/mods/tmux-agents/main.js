@@ -384,7 +384,7 @@ export default class Agents extends View {
       const heading = full ? more ?? (a.space_name || ttl) : more ?? (/^\d+$/.test(ttl) ? a.program?.name || ttl : ttl);
       const subtitle = full && more && more !== a.space_name ? a.space_name : null;
       const text = v_flex().flex_1().min_w(0)
-        .child(div().min_w(0).truncate().text_size(12).text_color(idle ? t.muted : t.foreground).child(heading))
+        .child(div().min_w(0).whitespace_normal().line_height("15px").max_h(30).overflow_hidden().text_size(12).text_color(idle ? t.muted : t.foreground).child(heading))
         .when(Boolean(subtitle), el => el.child(div().min_w(0).truncate().text_size(11).text_color(t.dim).child(subtitle)));
       return h_flex()
         .relative()
@@ -449,12 +449,11 @@ export default class Agents extends View {
           open ? this.folded.add(g.id) : this.folded.delete(g.id);
           cx.notify();
         })
-        .child(div().truncate().text_color(t[g.status] ?? t.dim).child(g.label))
-        .when(byPriority || !open, (el) => el.child(div().text_color(t.dim).child(String(g.members.length))))
-        .child(div().flex_1())
+        .child(div().flex_1().min_w(0).truncate().font_bold().text_color(t[g.status] ?? t.dim).child(g.label))
         .when(!open, (el) => el
           .when(!byPriority && top && top !== "idle", (el) => el.child(this.status(t, { status: top }, true)))
-          .child(svg("mods/workspace-chrome/chevron-right.svg").size(11).flex_none().text_color(t.dim)));
+          .child(svg("mods/workspace-chrome/chevron-right.svg").size(11).flex_none().text_color(t.dim)))
+        .when(byPriority || !open, (el) => el.child(div().flex_none().text_color(t[g.status] ?? t.dim).child(String(g.members.length))));
     };
     const rows = collapsed
       ? list.flatMap(withKids)

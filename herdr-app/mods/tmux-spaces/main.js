@@ -1,12 +1,13 @@
 // Spaces in the tmux sidebar: stable colored avatars, worktrees nested under
-// their main checkout, and machine names for remote spaces. Styled as the same
-// telescope pane as the agents list, with the Spaces title on the top-left
-// border. Click a space to switch to it, right-click for its menu, drag to
-// reorder — the same mouse actions as Herdr's own spaces sidebar.
+// their main checkout, running agents nested under their space or worktree,
+// and machine names for remote spaces. Styled as the same telescope pane as
+// the agents list, with the Spaces title on the top-left border. Click a space
+// to switch to it, right-click for its menu, drag to reorder — the same mouse
+// actions as Herdr's own spaces sidebar.
 
-import { View, div, svg } from "gpui-kit";
+import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, checking, exec, panes, run, theme, shared, setShared, layout, openOverlay, window } from "herdr";
+import { spaces, checking, exec, panes, agents, run, theme, shared, setShared, layout, openOverlay, window } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -55,6 +56,73 @@ function spaceAbbr(name) {
 function spaceFolder(s) {
   const tabs = new Set((s.tabs ?? []).map((t) => t.id));
   return panes().find((p) => tabs.has(p.tab) && p.cwd)?.cwd ?? s.folder;
+}
+
+// Drops the status glyphs and program tags an agent puts before its title.
+const clean = (s) => (s ?? "").replace(/^(?:\[ [!.] \] |[✋⏳]\uFE0F?(?=\s)|(?!(?:\p{Emoji}\uFE0F|[#*]\u20E3))[^\p{L}\p{N}\p{Ps}\p{Pi}\p{Emoji_Presentation}])+/u, "").trim();
+const TAGS = new Set([
+  "oc", "opencode", "claude", "claudecode", "codex", "openai", "openaicodex",
+  "chatgpt", "gemini", "cursor", "cursoragent", "aider", "copilot", "githubcopilot",
+]);
+function isTag(seg, program) {
+  const norm = (s) => String(s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const n = norm(seg);
+  if (!n) return false;
+  if (TAGS.has(n)) return true;
+  for (const name of [program?.name, program?.key].filter(Boolean).map(String)) {
+    if (norm(name) === n) return true;
+    const words = name.split(/[\s_-]+/).filter(Boolean);
+    if (norm(words[0]) === n) return true;
+    if (words.length > 1 && norm(words.map((w) => w[0]).join("")) === n) return true;
+  }
+  return false;
+}
+function agentTitle(a, tab, spaceName) {
+  const prog = a.program?.name;
+  const raw = (a.title ?? "").trim();
+  const path = /^[~/]|^[A-Za-z]:\\/.test(raw.replace(/^[^\p{L}\p{N}~/]+/u, ""));
+  const context = new Set([spaceName, a.space_name].map((v) => String(v ?? "").trim().toLowerCase()).filter(Boolean));
+  const segs = clean(raw).split(/\s*\|\s*/).map((v) => v.trim()).filter(Boolean);
+  const kept = segs.filter((seg) => !context.has(seg.toLowerCase()) && !isTag(seg, a.program));
+  const live = (kept.length === segs.length && kept.length ? clean(raw) : kept.join(" | "));
+  const telling = live && live !== a.address && live !== prog && !path && !live.includes("@") && live.toLowerCase() !== a.program?.key;
+  return a.pane_name || ((!tab || !tab.named || tab.name === prog) && telling ? live : tab?.name) || prog || a.address;
+}
+
+// The agent's icon from the app's program table: a one-color glyph or a picture.
+function programIcon(program, size, color) {
+  if (!program?.icon) return div().size(size).flex_none();
+  return program.tint
+    ? svg(program.icon).size(size).flex_none().text_color(color)
+    : image(program.icon).w(size).h(size).flex_none();
+}
+
+// Every status occupies the same 14 px slot, so marks line up at the right
+// edge: the compact `!` chip from tmux-agents, a ring while idle, a dot else.
+function statusMark(t, a) {
+  let mark;
+  if (a.status === "blocked") {
+    mark = div()
+      .size(14).pl(2).pt(2).rounded(4).bg(t.blocked + "26")
+      .text_size(10.5).font_bold().line_height("14px").text_color(t.blocked)
+      .flex().items_center().justify_center().child("!");
+  } else if (a.status === "idle") {
+    mark = div().size(7).rounded(4).border(1.5).border_color(t.idle ?? t.dim);
+  } else {
+    mark = div().size(7).rounded(4).bg(t[a.status] ?? t.dim);
+  }
+  return div().size(14).flex_none().flex().items_center().justify_center().child(mark);
+}
+
+// One bracket column in front of a nested row: "│" carries the guide line on,
+// "├"/"└" turns it into the row, and "" leaves the column empty.
+function rail(t, kind) {
+  const line = () => div().absolute().left(17.5).top(0).border_color(t.input);
+  return div()
+    .relative().w(24).flex_none().self_stretch()
+    .when(kind === "│" || kind === "├", (el) => el.child(line().bottom(0).border_l(1.5)))
+    .when(kind === "├" || kind === "└", (el) =>
+      el.child(line().h(14.75).w(7).border_l(1.5).border_b(1.5).rounded_bl(6)));
 }
 
 // Worktree facts last for the app session, keyed by machine and live folder.
@@ -161,7 +229,37 @@ export default class TmuxSpaces extends View {
         .flex().items_center().justify_center()
         .text_size(8.5).font_bold().text_color(spaceColor(t, p)).child(spaceAbbr(p.name));
 
-    const row = (r, i) => {
+    const tabs = new Map(spaces().flatMap((s) => s.tabs ?? []).map((tab) => [tab.id, tab]));
+    const bySpace = new Map();
+    for (const a of agents()) {
+      let list = bySpace.get(a.space);
+      if (!list) bySpace.set(a.space, (list = []));
+      list.push(a);
+    }
+
+    const agentRow = (a, p, rails) => {
+      const title = agentTitle(a, tabs.get(a.tab), p.name);
+      return h_flex()
+        .relative()
+        .id(`ag-${a.address}`)
+        .h(28).flex_none().gap(4).items_center().cursor_pointer()
+        .on_click(() => run("pane.focus", { pane: a.pane }))
+        .when(rails.length > 0, (el) =>
+          el.child(h_flex().flex_none().self_stretch().gap(0).children(rails.map((k) => rail(t, k)))))
+        .child(
+          h_flex()
+            .flex_1().min_w(0).h(28).pl(6).pr(6).gap(6).rounded(6).items_center()
+            .when(a.focused, (el) => el.bg(t.selected))
+            .hover((s) => s.bg(t.hover))
+            .child(div().size(14).flex_none().flex().items_center().justify_center()
+              .child(programIcon(a.program, 14, t.foreground)))
+            .child(div().flex_1().min_w(0).truncate().text_size(12.5).line_height("14px")
+              .text_color(a.focused ? t.foreground : t.muted).child(title))
+            .child(statusMark(t, a)),
+        );
+    };
+
+    const row = (r, i, rails = []) => {
       const p = r.space;
       const on = p.active;
       if (collapsed) {
@@ -195,8 +293,10 @@ export default class TmuxSpaces extends View {
         .id(`sp-${p.id}`)
         .h(28)
         .flex_none()
-        .px(8)
-        .gap(8)
+        .when(!r.tree, (el) => el.px(8))
+        .when(r.tree, (el) => el.pr(8))
+        .when(!r.tree, (el) => el.gap(8))
+        .when(r.tree, (el) => el.gap(6))
         .rounded(6)
         .items_center()
         .cursor_pointer()
@@ -247,7 +347,8 @@ export default class TmuxSpaces extends View {
           this.menu(p);
         })
         // A worktree is a sub-row: the branch icon stands in for the avatar.
-        .when(r.tree, (el) => el.pl(30))
+        .when(rails.length > 0, (el) =>
+          el.child(h_flex().flex_none().self_stretch().gap(0).children(rails.map((k) => rail(t, k)))))
         .when(r.tree, (el) =>
           el.child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)),
         )
@@ -255,6 +356,30 @@ export default class TmuxSpaces extends View {
         .child(div().flex_1().min_w(0).truncate().text_size(12.5).when(on, (d) => d.font_semibold()).child(p.name))
         .when(p.machine, (el) => el.child(div().text_size(10.5).text_color(t.dim).child(p.machine)));
     };
+
+    // Spaces in list order; each carries its agents beneath it, and a main
+    // space's worktrees hang on the same rail with their own agents under them.
+    const bodyChildren = [];
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const p = r.space;
+      const list = bySpace.get(p.id) ?? [];
+      if (!r.tree) {
+        bodyChildren.push(row(r, i, []));
+        const hasWorktrees = Boolean(rows[i + 1]?.tree);
+        list.forEach((a, j) => {
+          const last = !hasWorktrees && j === list.length - 1;
+          bodyChildren.push(agentRow(a, p, [last ? "└" : "├"]));
+        });
+      } else {
+        const kind = rows[i + 1]?.tree ? "├" : "└";
+        bodyChildren.push(row(r, i, [kind]));
+        list.forEach((a, j) => {
+          const last = j === list.length - 1;
+          bodyChildren.push(agentRow(a, p, [kind === "├" ? "│" : "", last ? "└" : "├"]));
+        });
+      }
+    }
 
     const body = v_flex()
       .flex_1()
@@ -270,7 +395,7 @@ export default class TmuxSpaces extends View {
             this.over = null;
             cx.notify();
           })
-          .children(rows.map(row)),
+          .children(collapsed ? rows.map((r) => row(r, 0, [])) : bodyChildren),
       );
 
     // The same telescope pane as the agents list; no right-hand control.

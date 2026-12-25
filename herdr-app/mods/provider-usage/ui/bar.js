@@ -220,7 +220,7 @@ export function pane(t, active, data, now, expanded, onToggle, collapsed = false
           v_flex().flex_1().min_h(0).justify_center()
             .child(
               v_flex().id("usage-list").flex_none().max_h_full().overflow_y_scrollbar().overflow_x_hidden()
-                .children(items.length ? items : [div().px(10).py(4).text_size(11.5).text_color(t.dim).child("No Claude, Codex, Antigravity or OpenCode in this space.")]),
+                .children(items.length ? items : [div().px(10).py(4).text_size(11.5).text_color(t.dim).child("No agent is running in space")]),
             ),
         ),
     );

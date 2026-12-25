@@ -2,10 +2,6 @@
   "id": "root",
   "type": "column",
   "titlebar": "none",
-  "traffic_lights": [
-    -200,
-    -200
-  ],
   "theme": {
     "light": "win98",
     "dark": "atom-one-dark"

@@ -208,5 +208,5 @@ and `LICENSE-LobeHub.txt`.
 - Two OpenCode panes in one space still show one row; switching space changes
   the set.
 - The refresh button on the top border reloads with a cooldown and spinner.
-- No provider in the space leaves the dim "No Claude, Codex, Antigravity or
-  OpenCode in this space." message, and no errors in `herdr-app status`.
+- No provider in the space leaves the dim "No agent is running in space"
+  message, and no errors in `herdr-app status`.
