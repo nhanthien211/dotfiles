@@ -1,15 +1,18 @@
 # Spaces
 
-The `tmux-spaces` sidebar pane: every space as a colored monogram row with
-worktrees nested under their main checkout and running agents nested under the
-space or worktree they belong to. Drawn as a telescope pane with a `Spaces`
-badge on the top border, bracket rails for the nesting, one-line agent rows
-with provider icon + title + status mark, and the same click, right-click,
-drag and narrow-rail behavior as Herdr's spaces sidebar.
+The `tmux-spaces` sidebar pane: each space as a group row with a collapse
+chevron, over its current checkout branch (always first) and its worktrees,
+with running agents nested under the Branch or Worktree they belong to.
+Styled as a telescope pane with a `Spaces` badge on the top border, square
+bracket rails, one-line agent rows (provider icon + title + status mark), and
+the same click, right-click, drag and narrow-rail behavior as Herdr's spaces
+sidebar.
 
 ## What you see
 
-The pane fills the sidebar block, `size_full()`, `bg(t.chrome)`, 13 px text:
+The pane fills the sidebar block (`bg(t.chrome)`, 13 px text). In
+`layouts/tmux.json` the `spaces` block is 480 px tall (`min 120`, `max 600`),
+twice the old height, leaving the other sidebar blocks room below it.
 
 - **Frame and title.** A 1 px `t.border` frame on the left, right and bottom.
   The top border is a 1 px line split around a 16 px badge (`Spaces`, or `S`
@@ -17,158 +20,210 @@ The pane fills the sidebar block, `size_full()`, `bg(t.chrome)`, 13 px text:
   `bg(t.accent)`, 11 px semibold `t.accent_foreground`. A 16 px spacer sits
   below the top line before the list. Expanded, the top border keeps 10 px
   insets at each side.
-- **List.** `id("sp-list")`, `flex_1()`, `min_h(0)`, horizontal padding 8 px
+- **List.** `id("sp-list")`, `flex_1()`, `min_h(0)`, horizontal padding 4 px
   when expanded, `overflow_y_scrollbar()` with `mode("always")`. Empty, it
   reads `No spaces` in 12 px `t.dim`.
-- **Space row.** 28 px high, 6 px radius, pointer cursor, `t.hover`
-  background. A space row has `px(8)`, `gap(8)`, an 18 px rounded-4 canvas
-  avatar with a 1 px border and two uppercase monogram letters in the space's
-  color, the space name in 12.5 px (semibold while active), and a 10.5 px
-  `t.dim` machine name when the space is remote. Active spaces get a 3 px
-  vertical `t.accent` bar at the left edge. Dragging dims the source row,
-  shows a 2 px accent insert line on the side it will land on, and moves via
-  `space.move`.
-- **Worktree row.** A worktree space is nested under the first space of its
-  repo: same 28 px row, right padding 8 px, no avatar; the 13 px
-  `mods/workspace-chrome/branch.svg` stands in for the avatar, with 6 px gap
-  to the name.
-- **Bracket rails.** Every nested row starts with one or more 24 px rail
-  columns before its content. A vertical 1.5 px `t.input` line runs down the
-  column; `├` turns into the row with a 14.75 px tall rounded-bottom corner
-  (7 px wide, `border_l` + `border_b`, `rounded_bl(6)`), `└` ends the line,
-  `│` carries it past a child, and `""` leaves the column blank. The rail
-  under a space starts beneath its avatar; worktrees hang from the main
-  space's rail and their agents add a second rail column.
-- **Agent row.** 28 px high, `items_center()` throughout, gap 4 px between the
-  rails and the inner row. Clicking focuses the pane (`pane.focus {pane}`).
-  The inner row is the highlight surface: `flex_1()`, `min_w(0)`, `h(28)`,
-  `pl(6)` / `pr(6)`, `gap(6)`, `rounded(6)`; `t.selected` when the agent is
-  focused, `t.hover` on hover. Its left edge sits 4 px clear of the bracket
-  arm and extends equally past the provider icon and the status mark.
-  Left to right:
-  - a fixed 14 px provider icon box, drawing `program.icon` with `svg()` tinted
-    `t.foreground` when `program.tint`, otherwise `image()` at 14 px;
-  - the title in 12.5 px with `line_height("14px")`, one truncated line
-    (`t.foreground` when focused, `t.muted` otherwise), so its 14 px line box
-    centers on the same middle as the 14 px icon box;
-  - a fixed 14 px status slot (`size(14)`, flex centered) so every status mark
-    occupies the same box and right edge:
+- **Group row (space item).** 28 px high, 6 px radius, `px(6)`, `gap(6)`,
+  pointer cursor, `t.hover` background. It shows the 18 px rounded-4 canvas
+  avatar with a 1 px border and the space's two uppercase monogram letters in
+  its color, the space name in 12.5 px (semibold while the space or one of its
+  worktrees is active), the 10.5 px `t.dim` machine name when remote, and a
+  12 px chevron at the right. The chevron crossfades between
+  `mods/workspace-chrome/chevron-down.svg` (expanded) and `chevron-right.svg`
+  (collapsed) with a 150 ms `opacity` transition. Left-clicking the row folds
+  or expands everything beneath it; dragging still reorders spaces; right-click
+  (and macOS Control+left) opens the space menu.
+- **Current checkout row (Branch).** Always the first child of its group.
+  28 px high, `pr(6)`, `gap(6)`, 6 px radius, `t.hover` background, click
+  selects the space (`space.select {id}`), right-click opens the space menu,
+  tooltip is the checkout folder. It has the `mods/tmux-spaces/branch.svg`
+  13 px branch icon, then the live branch name in 12.5 px: `t.foreground`
+  semibold while active, `t.muted` otherwise. Its label falls back to the
+  space name when no branch is known.
+- **Worktree row.** Another space linked to the same repo, nested after the
+  checkout row. Same 28 px row, `pr(6)`, `gap(6)`; it uses the distinct
+  `mods/tmux-spaces/worktree.svg` 13 px fork icon, then its space name in
+  12.5 px (`t.foreground` semibold while active, `t.muted` otherwise), and the
+  machine name for remote spaces. Click selects the worktree space, drag
+  reorders, right-click opens its menu.
+- **Bracket rails.** Every nested row starts with one or more 20 px rail
+  columns. Lines are drawn as `t.input` bars, 1.5 px thick, with square
+  90-degree corners (no radius): `│` runs the full row, `├` adds an arm to the
+  right, `└` stops the vertical at the arm, and `""` leaves the column blank.
+  The first-level rail line sits at `left(15)` (global x = 4 list padding +
+  15 = 19, under the group avatar's center); the arm is 7 px wide at row
+  center `mid(14)`. Child rows start their Branch/Worktree icon at
+  `4 + 20 + 6 = 30` (13 px icon, center 36.5). Agent rows add a second 20 px
+  rail column whose line sits at `left(12.5)` (global x = 4 + 20 + 12.5 =
+  36.5) so its vertical line starts from the middle of the parent Branch /
+  Worktree icon; its arm is 9 px wide at the 24 px row's middle `mid(12)`.
+- **Selected path highlight.** There is no separate left vertical indicator.
+  When a space is active, the first-level bracket path is drawn on top of the
+  normal rail in `t.accent` at 2.5 px: every rail segment from the top of the
+  group's children down to the selected child's arm is highlighted, including
+  the outer rail segments of intervening agent rows, and the selected child
+  row's own vertical + arm (`vToArm`) stop at the arm so the continuation to
+  the next sibling stays normal 1.5 px `t.input`. Rows after the selected child
+  stay normal.
+- **Agent row.** 24 px high, `gap(3)` between the rails and the inner row,
+  `items_center()` throughout; clicking focuses the pane
+  (`pane.focus {pane}`). The inner row is the highlight surface: `flex_1()`,
+  `min_w(0)`, `h(24)`, equal `pl(5)` / `pr(5)`, `gap(6)`, `rounded(6)`;
+  `t.selected` when focused, `t.hover` on hover. Left to right:
+  - a 14 px provider icon box (`programIcon`: tinted `svg()` in `t.foreground`
+    or `image()`, 14 px);
+  - the title in 12.5 px, `line_height("14px")`, one truncated line
+    (`t.foreground` focused, `t.muted` otherwise). Its 14 px line box, the
+    14 px icon box and the 14 px status slot all center in the 24 px row via
+    `items_center`; there is no positional nudge;
+  - a fixed 14 px status slot, right-aligned so all state marks share the same
+    box:
     - `blocked`: the compact `!` chip from `tmux-agents` — 14 × 14 rounded-4
-      box, `t.blocked` at 26% background, bold 10.5 px `!` in `t.blocked`
-      with 2 px `pl`/`pt` optical centering inside the chip;
+      box, `t.blocked` at 26% background, bold 10.5 px `!` in `t.blocked`,
+      `line_height("14px")`, with `pl(2).pt(2)` centering the glyph inside the
+      chip;
     - `idle`: 7 px hollow ring (`border(1.5)`, `t.idle` or `t.dim`);
     - `working` / `done`: 7 px filled dot in `t[status]` (fallback `t.dim`).
 - **Narrow rail.** When the sidebar node is under 160 px wide, the badge
-  becomes `S`, horizontal padding collapses to 0, agents are not drawn, and
-  rows become 26 px (`px(8)`, `gap(4)`, avatar or 16 px-placed 12 px branch
-  icon, 2 px accent bar at `left(8)`).
+  becomes `S`, list padding collapses to 0, groups/checkout children/agents
+  are not drawn, and space rows become 26 px (`px(6)`, `gap(4)`, 2 px accent
+  bar at `left(6)`, worktree rows `pl(14)` with the 12 px worktree icon). A
+  group fold state has no effect there; clicking a rail row selects its space.
 
 ## How it behaves
 
-- **Worktree detection.** For each space, `git rev-parse --path-format=absolute
-  --show-toplevel` and `--git-common-dir` run in the space's live folder
-  (`spaceFolder`, first matching pane `cwd` else `space.folder`), on the space's
-  machine via `exec(..., { on: space.machine })` when remote, with a 5 s
-  timeout. Facts are cached for the app session in `GIT` keyed by
-  `machine|folder`; `gitKey` changes when a terminal `cd`s. A failed or
-  non-repo lookup stores `null`.
+- **Worktree detection.** For each space, git runs in its current checkout
+  folder (`baseFolder` = `spaceFolder`: first matching pane `cwd`, else the
+  space's `folder`), on the space's machine via `exec(..., { on })` when
+  remote, with a 5 s timeout: `git rev-parse --path-format=absolute
+  --show-toplevel`, `--git-common-dir` and `--abbrev-ref HEAD`. A linked
+  worktree is one where the common dir is not `<toplevel>/.git`. Facts are
+  cached for the app session in `GIT` keyed by `machine|folder`; failures and
+  non-repos store `null`.
+- **Checkout branch.** `spaceBranch()` reads live branches from matching
+  `panes()` (the pane in the same folder first, then any pane in the space),
+  then `SpaceInfo.branch`, then the cached git branch; `(detached)` is shown
+  as `detached`.
 - **Ordering.** `rows()` keeps Herdr's space order, removes linked worktrees
   from the top level, and inserts each worktree directly after the first space
   of its repo when that main checkout is open. A linked worktree whose main is
-  not open stays at the top level.
-- **Agents under rows.** `agents()` is grouped by `a.space`. Under a main space
-  its agents come first, then its worktrees; under a worktree, its agents come
-  immediately after its row. Bracket kind is chosen from position: `└` on the
-  last child, `├` otherwise, plus `│` in the outer rail when a worktree's
-  agents follow a non-last worktree. The rail's height is fixed to 28 px rows
-  so its horizontal arm sits at the row middle.
+  not open stays as a top-level group. `space.move` still uses Herdr's own
+  index (`spaces().findIndex`), not the nested row index.
+- **Group collapse.** `this.folded` is a per-view `Set` of group space ids
+  (reset per app session). A folded group draws only its group row with the
+  `chevron-right` state; its checkout row, worktrees and agents are skipped.
+  `rows()`/`worktrees` are still computed so group boldness reflects active
+  descendants.
+- **Agents under rows.** `agents()` is grouped by `a.space`. Under a group,
+  its checkout row is first and owns the main space's agents; worktree rows
+  follow and own their worktree space's agents. Bracket kinds are chosen from
+  position: checkout is `├` when worktrees follow else `└`; each worktree is
+  `├` or `└` by index. Agent rows get an outer continuation (`│` when the
+  parent is `├`, blank when `└`) plus their inner `├`/`└` bracket.
 - **Agent titles.** `agentTitle()` prefers `a.pane_name`, then a named tab
   (`tab.name === program name` is treated as unnamed), else a useful live
-  terminal title (`clean()` strips leading status glyphs, separators, and
+  terminal title (`clean()` strips leading status glyphs, separators and
   Codex `[ ! ]`/`[ . ]` marks; `untag()` drops `|`-separated program tags such
-  as `OC`, `opencode`, `Claude`, `codex`, `Gemini` and the space/cwd name),
-  else the program name, else the terminal address. Paths and `user@host`
-  titles are not treated as telling.
-- **Refresh.** `init` starts a 2 s `sync` timer for `GIT`; `load()` fetches only
-  missing keys and notifies when done. `checking()` returns before any git call
-  or timer.
+  as `OC`, `opencode`, `Claude`, `codex`, `Gemini` and the space name), else
+  the program name, else the terminal address. Paths and `user@host` titles
+  are not telling.
+- **Refresh.** `init` starts a 2 s `sync` timer for `GIT`; `load()` is
+  single-flight via `this.loading`, fetches only missing keys, and notifies
+  when done. `checking()` returns before any git call or timer.
 - **Colors.** `space.colors` in shared state assigns the six project colors
   (`ansi6, ansi3, ansi4, ansi5, ansi2, ansi1`) by least-used, pruned to live
-  space ids; `~` is drawn in `t.dim`. Satisfies the shipped spaces/picker rule
-  so a space keeps one color everywhere.
-- **Mouse.** Left press/drag/release reorders spaces (`space.move {id,index}`)
-  or selects one on click (`space.select {id}`); macOS Control+left and right
-  press open the shipped `menu` overlay (`kind: "popup"`, width 200, height
-  260, props `{ tab: "space", target: { id } }`). Releasing outside a row clears
-  the drag.
-- **Root.** Narrowed rows are still space rows, just without avatars' expanded
-  padding; the title badge straddles the top border and there is no footer or
-  hint row.
+  space ids; `~` is drawn in `t.dim`. This matches the shipped spaces/picker
+  rule so a space keeps one color everywhere.
+- **Mouse.** Left press/drag/release on space rows reorders spaces or, when
+  released on the same row, toggles a group's fold (group rows) or selects the
+  space (`space.select {id}`, worktree rows). Checkout rows select the main
+  space on click. macOS Control+left and right press open the shipped `menu`
+  overlay (`kind: "popup"`, width 200, height 260, props `{ tab: "space",
+  target: { id } }`). Releasing outside a row clears the drag.
 
 ## Built from
 
-- `mods/tmux-spaces/mod.json`: `place: "none"`, title `Spaces`. It is placed in
-  `layouts/tmux.json` as the `spaces` sidebar block; its height comes from the
-  layout. `tmux-agents` is a separate mod/blocks in the layout.
+- `mods/tmux-spaces/mod.json`: `place: "none"`, title `Spaces`. Placed in
+  `layouts/tmux.json` as the `spaces` sidebar block at height `480`.
+  `tmux-agents` remains a separate block/mod.
 - `mods/tmux-spaces/main.js`:
-  - `gpui-kit`: `View`, `div`, `svg`, `image`; `gpui-base`: `v_flex`, `h_flex`;
-    `herdr`: `spaces`, `checking`, `exec`, `panes`, `agents`, `run`, `theme`,
-    `shared`, `setShared`, `layout`, `openOverlay`, `window`.
-  - Helpers: `find` (layout node by id), `narrow` (sidebar width < 160),
-    `spaceColors` / `spaceColor`, `spaceAbbr`, `spaceFolder`, `clean`, `TAGS`,
-    `isTag`, `agentTitle`, `programIcon`, `statusMark`, `rail`, `GIT`,
-    `gitKey`.
+  - `gpui-kit`: `View`, `div`, `svg`, `image`; `gpui-base`: `v_flex`,
+    `h_flex`; `herdr`: `spaces`, `checking`, `exec`, `panes`, `agents`, `run`,
+    `theme`, `shared`, `setShared`, `layout`, `openOverlay`, `window`.
+  - Helpers: `find`, `narrow`, `spaceColors` / `spaceColor`, `spaceAbbr`,
+    `spaceFolder`, `clean`, `TAGS`, `isTag`, `agentTitle`, `programIcon`,
+    `statusMark`, `rail`, `baseFolder`, `GIT`, `gitKey`, `spaceBranch`.
   - View: `init`, `sync`, `load`, `rows`, `menu`, `render` (with `avatar`,
-    `agentRow`, `row`, `bodyChildren`, `body`).
-  - Commands: `pane.focus {pane}` (agent click), `space.select {id}`,
-    `space.move {id, index}`, `openOverlay` for `menu`.
+    `agentRow`, `checkoutRow`, `row`, `bodyChildren`, `body`).
+  - Commands: `pane.focus {pane}`, `space.select {id}`, `space.move {id,
+    index}`, `openOverlay` for `menu`.
   - Shared keys: `space.colors`.
-  - Icons: `mods/workspace-chrome/branch.svg` for worktrees; program icons from
-    `program.icon` (`svg()` when tinted, `image()` otherwise).
-  - No platform-specific paths or programs in JS beyond `window()?.platform`
-    for macOS Control+click; `git` runs through `exec` with array args on both
+  - Icons: `mods/tmux-spaces/branch.svg` (current checkout), 
+    `mods/tmux-spaces/worktree.svg` (worktree), `mods/workspace-chrome/
+    chevron-down.svg` / `chevron-right.svg` (group fold chevrons); program
+    icons from `program.icon`.
+  - No platform-specific paths/programs in JS beyond `window()?.platform`
+    for macOS Control+click; `git` runs through `exec` with array args on
     macOS and Windows.
 
 ## Watch out
 
-- **Bracket rail geometry is tuned to 28 px rows.** The arm uses `h(14.75)` so
-  its 1.5 px bottom border centers on the 28 px row; the rail line is at
-  `left(17.5)`, under the 18 px avatar center (`8 + 9`). Changing row height,
-  avatar size, or rail width means updating all three together.
-- **Agent text uses a font/line-box match, not a positional nudge.** The title
-  is 12.5 px with `line_height("14px")`, matching the 14 px provider icon box
-  and 14 px status slot; all three are `items_center()` in a 28 px row. Do not
-  add visual offsets to fix perceived alignment — the previous `top(1)` nudge
-  was removed after confirming the middle alignment.
-- **Highlight padding is symmetric.** Inner agent rows use `pl(6)`/`pr(6)`
-  and the outer row has `gap(4)` after the rail, keeping the background 4 px
-  clear of the bracket arm and 6 px beyond the icon/status content on both
-  sides. Changing one side breaks the equal-space rule.
-- **Status slot width is fixed at 14 px.** The blocked `!` chip is 14 × 14
-  with `pl(2).pt(2)` optical centering; idle ring and working/done dots are
-  7 px centered inside the same slot so all states align at the right edge.
-- **Worktree results come from 2 s polling plus cache.** `GIT` is module-level
-  session state, keyed by `machine|folder`; stale entries are pruned when the
-  live keys change. `load()` is single-flight via `this.loading`.
-- **The drag index is Herdr's own space index.** `space.move` uses
-  `spaces().findIndex(...)` of the target, not the nested row index, because
-  worktrees hang visually while keeping their own Herdr position.
+- **Bracket geometry is tuned to the tight layout.** Rails are 20 px cells;
+  first-level lines at `left(15)` align under the group avatar center (list
+  padding 4 + row padding 6 + avatar 9 = 19); second-level lines at
+  `left(12.5)` align with the Branch/Worktree icon center (`4 + 20 + 6 + 6.5
+  = 36.5`). Row centers are `mid(14)` for 28 px rows and `mid(12)` for 24 px
+  agent rows; first-level arms are 7 px wide, nested agent arms 9 px.
+- **Selected path highlight stops at the arm.** `vToArm` keeps a selected
+  row's `|_` part accent (2.5 px) while the lower vertical continuation stays
+  normal (1.5 px `t.input`); rows above the selected child and their agent
+  rows get vertical-only accent so the path has no gaps. Do not revert to a
+  left-edge indicator bar; the bracket path is the selection indicator.
+- **Corners are square.** Rails use `w`/`h` background bars, not borders or
+  `rounded_bl`; keep 90-degree joins.
+- **Highlight padding is symmetric.** Agent inner rows use `pl(5)`/`pr(5)`
+  and the outer row `gap(3)` after the rails; the background stays clear of
+  the bracket arm and equal on both content sides. Branch/Worktree rows use
+  `pr(6)`; group rows `px(6)`.
+- **Status slot width is fixed at 14 px.** Blocked `!` chip is 14 × 14 with
+  `pl(2).pt(2)` glyph centering; idle ring and working/done dots are 7 px
+  centered inside the same slot, right-aligned with the row's `pr(5)`.
+- **Agent text is line-box matched, not nudged.** 12.5 px with
+  `line_height("14px")` matches the 14 px provider icon box and 14 px status
+  slot inside the 24 px `items_center()` row. Do not add `top(1)` or similar.
+- **Group row click folds; checkout click selects.** `opts.group` branches
+  the mouse-up handler: a same-row release toggles `this.folded` on group
+  rows, otherwise emits `space.select`. Drag to another row still calls
+  `space.move`.
+- **Fold state is per view and not persisted.** `this.folded` resets when the
+  app restarts or the mod reloads.
+- **Worktree facts come from 2 s polling plus session cache.** `GIT` is
+  module-level, keyed by `machine|folder`, pruned when live keys change;
+  non-repos store `null`.
 - **No hardcoded colors.** Everything uses `theme()` tokens plus the
-  `blocked + "26"` alpha suffix; avatar colors come from shared `space.colors`.
+  `blocked + "26"` alpha suffix; avatar colors come from shared
+  `space.colors`.
 - **No `preview.png` is committed for this mod yet.**
 
 ## Done when
 
 - `herdr-app check ~/.config/herdr-app/mods/tmux-spaces` passes and
   `herdr-app status` reports `"errors": []` with the pane open.
-- Each space shows its avatar, name and machine; linked worktrees sit under
-  their main checkout with a bracket rail; agents sit under their space or
-  worktree with rail arms centered on 28 px rows.
-- Agent rows show provider icon, one-line title and status mark in the same
-  14 px boxes, with the `!` chip, idle ring, and working/done dot right-aligned
-  in equal 14 px slots; the highlighted row extends equally past icon and
-  status and clear of the bracket arm.
-- Clicking an agent focuses its pane; clicking a space selects it; drag
-  reorders spaces; right-click (and macOS Control+left) opens the space menu.
+- The spaces block is 480 px tall and shows each space as a group row with
+  avatar, name, machine (when remote) and a fold chevron; left-clicking a
+  group row collapses/expands its checkout, worktrees and agents, and the
+  chevron crossfades between down/right.
+- Every expanded group always has its current Branch checkout row first
+  (`branch.svg`, live branch name, dimmed when inactive), followed by
+  Worktree rows (`worktree.svg`, space name, dimmed when inactive); clicking
+  Branch selects the space, clicking/dragging Worktree selects/reorders that
+  space, right-click opens the space menu.
+- Bracket rails are square 90-degree, 1.5 px `t.input` normally; the selected
+  Branch/Worktree path is accent 2.5 px from the top of the group's children
+  through intervening rows to the selected row's arm, with no highlight below
+  that arm and no gaps in between.
+- Agent rows are 24 px with two 14 px-matched centered lines: provider icon,
+  one-line 12.5 px title, 14 px status slot (`!` chip / ring / dot); selected
+  agent background is symmetric `pl(5)`/`pr(5)` with a 3 px rail gap.
 - Narrowing the sidebar below 160 px shows the compact space-only rail with
   the `S` badge.

@@ -72,7 +72,7 @@
               "id": "spaces",
               "type": "block",
               "size": {
-                "px": 240
+                "px": 480
               },
               "min": 120,
               "max": 600,

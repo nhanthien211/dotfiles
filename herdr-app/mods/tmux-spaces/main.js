@@ -1,9 +1,10 @@
-// Spaces in the tmux sidebar: stable colored avatars, worktrees nested under
-// their main checkout, running agents nested under their space or worktree,
-// and machine names for remote spaces. Styled as the same telescope pane as
-// the agents list, with the Spaces title on the top-left border. Click a space
-// to switch to it, right-click for its menu, drag to reorder — the same mouse
-// actions as Herdr's own spaces sidebar.
+// Spaces in the tmux sidebar: stable colored avatars, each space as a group
+// over its current checkout branch and worktrees, running agents nested under
+// the checkout or worktree they belong to, and machine names for remote
+// spaces. Styled as the same telescope pane as the agents list, with the
+// Spaces title on the top-left border. Click a space to switch to it,
+// right-click for its menu, drag to reorder — the same mouse actions as
+// Herdr's own spaces sidebar.
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
@@ -115,19 +116,52 @@ function statusMark(t, a) {
 }
 
 // One bracket column in front of a nested row: "│" carries the guide line on,
-// "├"/"└" turns it into the row, and "" leaves the column empty.
-function rail(t, kind) {
-  const line = () => div().absolute().left(17.5).top(0).border_color(t.input);
+// "├"/"└" turns it into the row, and "" leaves the column empty. `left` is
+// the line's x in the 24 px column, `mid` the row middle, and `width` the arm
+// length. Square 90-degree corners; options color/weight the vertical line
+// and the arm independently so a selected path can be highlighted.
+function rail(t, kind, left = 17.5, mid = 14, width = 7, opts = {}) {
+  const vertical = (color, weight, full) =>
+    div().absolute().left(left).top(0).w(weight).bg(color)
+      .when(full, (el) => el.bottom(0))
+      .when(!full, (el) => el.h(mid + weight / 2));
+  const arm = (color, weight) =>
+    div().absolute().left(left).top(mid - weight / 2).w(width).h(weight).bg(color);
+  const baseFull = kind === "│" || kind === "├";
+  const hasArm = kind === "├" || kind === "└";
+  const vColor = opts.vColor;
+  const vWeight = opts.vWeight ?? 2.5;
+  const aColor = opts.aColor;
+  const aWeight = opts.aWeight ?? 2.5;
+  // A selected row's highlight stops at the arm (the lower vertical, if any,
+  // belongs to the next sibling), while rows above it highlight the line full.
+  const hiFull = opts.vToArm ? false : baseFull;
   return div()
-    .relative().w(24).flex_none().self_stretch()
-    .when(kind === "│" || kind === "├", (el) => el.child(line().bottom(0).border_l(1.5)))
-    .when(kind === "├" || kind === "└", (el) =>
-      el.child(line().h(14.75).w(7).border_l(1.5).border_b(1.5).rounded_bl(6)));
+    .relative().w(20).flex_none().self_stretch()
+    .when(kind !== "", (el) => el.child(vertical(t.input, 1.5, baseFull)))
+    .when(hasArm, (el) => el.child(arm(t.input, 1.5)))
+    .when(Boolean(vColor), (el) => el.child(vertical(vColor, vWeight, hiFull)))
+    .when(hasArm && Boolean(aColor), (el) => el.child(arm(aColor, aWeight)));
 }
 
-// Worktree facts last for the app session, keyed by machine and live folder.
+// The space's repo/checkout folder: its first terminal's live folder, the
+// space's original folder, else where it was made.
+const baseFolder = (s) => spaceFolder(s);
+
+// Worktree facts last for the app session, keyed by machine and original folder.
 const GIT = {};
-const gitKey = (s) => `${s.machine ?? ""}|${spaceFolder(s)}`;
+const gitKey = (s) => `${s.machine ?? ""}|${baseFolder(s)}`;
+
+// The current checkout branch of a space: its live pane in the original
+// folder first, then the space's own branch, then the cached git answer.
+function spaceBranch(s, ps) {
+  const norm = (v) => String(v ?? "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+  const folder = norm(baseFolder(s));
+  const tabs = new Set((s.tabs ?? []).map((t) => t.id));
+  const mine = ps.filter((p) => tabs.has(p.tab) && p.branch);
+  const branch = mine.find((p) => norm(p.cwd) === folder)?.branch ?? mine[0]?.branch ?? s.branch ?? GIT[gitKey(s)]?.branch;
+  return branch ? (branch === "(detached)" ? "detached" : branch) : null;
+}
 
 export default class TmuxSpaces extends View {
   init(_props, cx) {
@@ -135,6 +169,8 @@ export default class TmuxSpaces extends View {
     // Drag state for reordering: the space picked up and the space under the pointer.
     this.pressed = null;
     this.over = null;
+    // Group rows folded by a click; a new app session starts expanded.
+    this.folded = new Set();
     // `herdr-app check` runs init for real: no git calls or timers there.
     if (checking()) return;
     this.load(cx);
@@ -170,17 +206,19 @@ export default class TmuxSpaces extends View {
           const key = gitKey(space);
           if (key in GIT) continue;
           try {
-            const options = { cwd: spaceFolder(space), timeout: 5000, ...(space.machine ? { on: space.machine } : {}) };
-            const [top, common] = await Promise.all([
+            const options = { cwd: baseFolder(space), timeout: 5000, ...(space.machine ? { on: space.machine } : {}) };
+            const [top, common, head] = await Promise.all([
               exec("git", ["rev-parse", "--path-format=absolute", "--show-toplevel"], options),
               exec("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], options),
+              exec("git", ["rev-parse", "--abbrev-ref", "HEAD"], options),
             ]);
             if (top.code !== 0 || common.code !== 0) {
               GIT[key] = null;
             } else {
               const root = top.stdout.trim();
               const repo = common.stdout.trim();
-              GIT[key] = { linked: repo !== `${root}/.git`, repo: `${space.machine ?? ""}|${repo}` };
+              const branch = head.code === 0 ? head.stdout.trim().replace(/^HEAD$/, "detached") : null;
+              GIT[key] = { linked: repo !== `${root}/.git`, repo: `${space.machine ?? ""}|${repo}`, branch };
             }
           } catch {
             GIT[key] = null;
@@ -223,6 +261,7 @@ export default class TmuxSpaces extends View {
     const t = theme();
     const collapsed = narrow();
     const rows = this.rows();
+    const ps = panes();
 
     const avatar = (p) =>
       div().size(18).flex_none().rounded(4).bg(t.canvas).border_1().border_color(t.border)
@@ -237,18 +276,23 @@ export default class TmuxSpaces extends View {
       list.push(a);
     }
 
-    const agentRow = (a, p, rails) => {
+    const agentRow = (a, p, rails, outerOpts = {}) => {
       const title = agentTitle(a, tabs.get(a.tab), p.name);
       return h_flex()
         .relative()
         .id(`ag-${a.address}`)
-        .h(28).flex_none().gap(4).items_center().cursor_pointer()
+        .h(24).flex_none().gap(3).items_center().cursor_pointer()
         .on_click(() => run("pane.focus", { pane: a.pane }))
         .when(rails.length > 0, (el) =>
-          el.child(h_flex().flex_none().self_stretch().gap(0).children(rails.map((k) => rail(t, k)))))
+          el.child(h_flex().flex_none().self_stretch().gap(0).children(
+            rails.map((k, idx) =>
+              idx === 0
+                ? rail(t, k, 15, 12, 7, outerOpts)
+                : rail(t, k, 12.5, 12, 9)),
+          )))
         .child(
           h_flex()
-            .flex_1().min_w(0).h(28).pl(6).pr(6).gap(6).rounded(6).items_center()
+            .flex_1().min_w(0).h(24).pl(5).pr(5).gap(6).rounded(6).items_center()
             .when(a.focused, (el) => el.bg(t.selected))
             .hover((s) => s.bg(t.hover))
             .child(div().size(14).flex_none().flex().items_center().justify_center()
@@ -259,7 +303,28 @@ export default class TmuxSpaces extends View {
         );
     };
 
-    const row = (r, i, rails = []) => {
+    // The current checkout of a space's original folder: always the first
+    // child of its group row, above the worktrees.
+    const checkoutRow = (p, kind, branch, railOpts = {}) => {
+      const on = p.active;
+      return h_flex()
+        .relative()
+        .id(`sp-checkout-${p.id}`)
+        .h(28).flex_none().pr(6).gap(6).rounded(6).items_center().cursor_pointer()
+        .hover((s) => s.bg(t.hover))
+        .on_click(() => run("space.select", { id: p.id }))
+        .on_mouse_down("right", (_e, cx) => {
+          cx.stop_propagation();
+          this.menu(p);
+        })
+        .child(h_flex().flex_none().self_stretch().gap(0).child(rail(t, kind, 15, 14, 7, railOpts)))
+        .child(svg("mods/tmux-spaces/branch.svg").size(13).flex_none().text_color(on ? t.foreground : t.dim))
+        .child(div().flex_1().min_w(0).truncate().text_size(12.5).when(on, (d) => d.font_semibold())
+          .text_color(on ? t.foreground : t.muted).child(branch || p.name))
+        .tooltip(baseFolder(p));
+    };
+
+    const row = (r, i, rails = [], opts = {}) => {
       const p = r.space;
       const on = p.active;
       if (collapsed) {
@@ -268,23 +333,25 @@ export default class TmuxSpaces extends View {
           .id(`sp-${p.id}`)
           .h(26)
           .flex_none()
-          .px(8)
+          .px(6)
           .gap(4)
           .items_center()
           .cursor_pointer()
-          .when(on, (el) => el.child(div().absolute().left(8).top(4).bottom(4).w(2).bg(t.accent)))
+          .when(on, (el) => el.child(div().absolute().left(6).top(4).bottom(4).w(2).bg(t.accent)))
           .hover((s) => s.bg(t.hover))
           .on_click(() => run("space.select", { id: p.id }))
           .on_mouse_down("right", (_e, cx) => {
             cx.stop_propagation();
             this.menu(p);
           })
-          .when(r.tree, (el) => el.pl(16))
+          .when(r.tree, (el) => el.pl(14))
           .when(r.tree, (el) =>
-            el.child(svg("mods/workspace-chrome/branch.svg").size(12).flex_none().text_color(t.dim)),
+            el.child(svg("mods/tmux-spaces/worktree.svg").size(12).flex_none().text_color(t.dim)),
           )
           .when(!r.tree, (el) => el.child(avatar(p)));
       }
+      const activeBar = opts.activeBar ?? on;
+      const bold = opts.bold ?? on;
       // Where the dragged space started among the real spaces: the insert line
       // goes on the side it is moving towards, as in Herdr's spaces sidebar.
       const fromIndex = this.pressed === null ? -1 : spaces().findIndex((s) => s.id === this.pressed);
@@ -293,14 +360,13 @@ export default class TmuxSpaces extends View {
         .id(`sp-${p.id}`)
         .h(28)
         .flex_none()
-        .when(!r.tree, (el) => el.px(8))
-        .when(r.tree, (el) => el.pr(8))
-        .when(!r.tree, (el) => el.gap(8))
+        .when(!r.tree, (el) => el.px(6))
+        .when(r.tree, (el) => el.pr(6))
+        .when(!r.tree, (el) => el.gap(6))
         .when(r.tree, (el) => el.gap(6))
         .rounded(6)
         .items_center()
         .cursor_pointer()
-        .when(on, (el) => el.child(div().absolute().left(0).top(4).bottom(4).w(3).bg(t.accent)))
         .hover((s) => s.bg(t.hover))
         .when(this.pressed === p.id && this.over !== p.id, (el) => el.opacity(0.5))
         .when(this.pressed !== null && this.over === p.id && this.pressed !== p.id, (el) =>
@@ -333,12 +399,17 @@ export default class TmuxSpaces extends View {
           const over = this.over;
           this.pressed = null;
           this.over = null;
-          // Dropped on another space: reorder. Dropped where it started: select.
+          // Dropped on another space: reorder. Dropped where it started: select
+          // or, on a group row, fold it.
           if (from !== null && over === p.id && from !== p.id) {
             const index = spaces().findIndex((s) => s.id === p.id);
             if (index !== -1) run("space.move", { id: from, index: index + 1 });
           } else if (from === p.id) {
-            run("space.select", { id: p.id });
+            if (opts.group) {
+              this.folded.has(p.id) ? this.folded.delete(p.id) : this.folded.add(p.id);
+            } else {
+              run("space.select", { id: p.id });
+            }
           }
           cx.notify();
         })
@@ -348,37 +419,89 @@ export default class TmuxSpaces extends View {
         })
         // A worktree is a sub-row: the branch icon stands in for the avatar.
         .when(rails.length > 0, (el) =>
-          el.child(h_flex().flex_none().self_stretch().gap(0).children(rails.map((k) => rail(t, k)))))
+          el.child(h_flex().flex_none().self_stretch().gap(0).children(
+            rails.map((k, idx) => rail(t, k, 15, 14, 7, idx === 0 ? (opts.railOpts ?? {}) : {})),
+          )))
         .when(r.tree, (el) =>
-          el.child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)),
+          el.child(svg("mods/tmux-spaces/worktree.svg").size(13).flex_none().text_color(t.dim)),
         )
         .when(!r.tree, (el) => el.child(avatar(p)))
-        .child(div().flex_1().min_w(0).truncate().text_size(12.5).when(on, (d) => d.font_semibold()).child(p.name))
-        .when(p.machine, (el) => el.child(div().text_size(10.5).text_color(t.dim).child(p.machine)));
+        .child(
+          div().flex_1().min_w(0).truncate().text_size(12.5)
+            .when(bold, (d) => d.font_semibold())
+            .when(r.tree, (d) => d.text_color(on ? t.foreground : t.muted))
+            .child(p.name),
+        )
+        .when(p.machine, (el) => el.child(div().text_size(10.5).text_color(t.dim).child(p.machine)))
+        .when(opts.group, (el) => {
+          const open = !this.folded.has(p.id);
+          return el.child(
+            div().relative().size(12).flex_none()
+              .child(div().absolute().top(0).left(0).opacity(open ? 1 : 0).transition("opacity", 150)
+                .child(svg("mods/workspace-chrome/chevron-down.svg").size(12).flex_none().text_color(t.dim)))
+              .child(div().absolute().top(0).left(0).opacity(open ? 0 : 1).transition("opacity", 150)
+                .child(svg("mods/workspace-chrome/chevron-right.svg").size(12).flex_none().text_color(t.dim))),
+          );
+        });
     };
 
-    // Spaces in list order; each carries its agents beneath it, and a main
-    // space's worktrees hang on the same rail with their own agents under them.
+    // Each space is a group row, then its current checkout row (always first),
+    // then its worktree rows; each checkout/worktree carries its own agents.
     const bodyChildren = [];
-    for (let i = 0; i < rows.length; i++) {
+    for (let i = 0; i < rows.length; ) {
       const r = rows[i];
-      const p = r.space;
-      const list = bySpace.get(p.id) ?? [];
-      if (!r.tree) {
-        bodyChildren.push(row(r, i, []));
-        const hasWorktrees = Boolean(rows[i + 1]?.tree);
-        list.forEach((a, j) => {
-          const last = !hasWorktrees && j === list.length - 1;
-          bodyChildren.push(agentRow(a, p, [last ? "└" : "├"]));
-        });
-      } else {
+      if (r.tree) {
+        const p = r.space;
         const kind = rows[i + 1]?.tree ? "├" : "└";
         bodyChildren.push(row(r, i, [kind]));
-        list.forEach((a, j) => {
-          const last = j === list.length - 1;
-          bodyChildren.push(agentRow(a, p, [kind === "├" ? "│" : "", last ? "└" : "├"]));
-        });
+        const list = bySpace.get(p.id) ?? [];
+        list.forEach((a, k) =>
+          bodyChildren.push(agentRow(a, p, [kind === "├" ? "│" : "", k === list.length - 1 ? "└" : "├"])));
+        i++;
+        continue;
       }
+      const p = r.space;
+      const worktrees = [];
+      let j = i + 1;
+      while (j < rows.length && rows[j].tree) worktrees.push({ r: rows[j], i: j++ });
+      const anyActive = p.active || worktrees.some((w) => w.r.space.active);
+      bodyChildren.push(row(r, i, [], { bold: anyActive, group: true }));
+      if (this.folded.has(p.id)) {
+        i = j;
+        continue;
+      }
+
+      // The selected branch/worktree path: highlight the group rail from its
+      // top down to the selected child's arm; the arm itself in accent too.
+      const wtIndex = worktrees.findIndex((w) => w.r.space.active);
+      const selectedIndex = p.active ? 0 : wtIndex === -1 ? -1 : wtIndex + 1;
+      const pathOpts = (idx) => {
+        if (selectedIndex === -1) return {};
+        const color = { vColor: t.accent, vWeight: 2.5 };
+        if (idx === selectedIndex) return { ...color, vToArm: true, aColor: t.accent, aWeight: 2.5 };
+        return idx < selectedIndex ? color : {};
+      };
+      const aboveOpts = (idx) => (selectedIndex !== -1 && idx < selectedIndex ? { vColor: t.accent, vWeight: 2.5 } : {});
+
+      const rootKind = worktrees.length ? "├" : "└";
+      bodyChildren.push(checkoutRow(p, rootKind, spaceBranch(p, ps), pathOpts(0)));
+      const rootAgents = bySpace.get(p.id) ?? [];
+      rootAgents.forEach((a, k) => {
+        const last = k === rootAgents.length - 1;
+        bodyChildren.push(agentRow(a, p, [rootKind === "├" ? "│" : "", last ? "└" : "├"], aboveOpts(0)));
+      });
+
+      worktrees.forEach((w, idx) => {
+        const kind = idx === worktrees.length - 1 ? "└" : "├";
+        const wp = w.r.space;
+        bodyChildren.push(row(w.r, w.i, [kind], { railOpts: pathOpts(idx + 1) }));
+        const list = bySpace.get(wp.id) ?? [];
+        list.forEach((a, k) => {
+          const last = k === list.length - 1;
+          bodyChildren.push(agentRow(a, wp, [kind === "├" ? "│" : "", last ? "└" : "├"], aboveOpts(idx + 1)));
+        });
+      });
+      i = j;
     }
 
     const body = v_flex()
@@ -388,7 +511,7 @@ export default class TmuxSpaces extends View {
         el.child(div().px(8).py(6).text_size(12).text_color(t.dim).child("No spaces")),
       )
       .child(
-        v_flex().id("sp-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always")
+        v_flex().id("sp-list").flex_1().min_h(0).px(collapsed ? 0 : 4).overflow_y_scrollbar().mode("always")
           // Releasing outside a row still ends the drag.
           .on_mouse_up("left", (_e, cx) => {
             this.pressed = null;
