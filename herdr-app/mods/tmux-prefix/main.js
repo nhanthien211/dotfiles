@@ -40,6 +40,7 @@ const BINDINGS = [
   ["right", "Focus right", "pane.go", { direction: "right" }, true],
   ["o", "Open with", "mod.open", { name: "open-with" }],
   ["t", "Themes", "mod.open", { name: "theme-picker" }],
+  ["T", "Theme editor", "mod.open", { name: "theme-editor" }],
   ["l", "Layouts", "mod.open", { name: "layout-picker" }],
   ["e", "Toggle sidebar", "layout.toggle", { id: "sidebar" }],
   ...Array.from({ length: 10 }, (_, i) => [String(i), `Tab ${i === 0 ? 10 : i}`, "tab.select", { index: i === 0 ? 10 : i }]),
@@ -53,7 +54,7 @@ const GROUPS = [
   { label: "Spaces", keys: ["J", "K", "s", "w"] },
   { label: "Tabs", keys: ["r", "n", "p", ...DIGITS] },
   { label: "Panes", keys: ["%", ":", "x", "z", "left", "down", "up", "right"] },
-  { label: "Tools", keys: ["c", "e", "l", "o", "t"] },
+  { label: "Tools", keys: ["c", "e", "l", "o", "t", "T"] },
 ];
 
 // Arrows read better as arrows in a one-row-per-key panel.

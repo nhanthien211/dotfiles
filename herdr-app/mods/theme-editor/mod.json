@@ -1,0 +1,5 @@
+{
+  "place": "none",
+  "title": "Theme editor",
+  "overlay": { "kind": "dialog", "modal": true, "width": 720, "height": 560, "frame": "none" }
+}

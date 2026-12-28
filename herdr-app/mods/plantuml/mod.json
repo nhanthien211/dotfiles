@@ -1,0 +1,13 @@
+{
+  "place": "none",
+  "title": "PlantUML",
+  "focusable": true,
+  "palette": [
+    {
+      "title": "Open PlantUML file",
+      "command": "tab.new",
+      "args": { "mod": "plantuml", "props": { "pick": true } },
+      "words": "plantuml puml diagram viewer file"
+    }
+  ]
+}

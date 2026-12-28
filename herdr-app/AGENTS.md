@@ -23,6 +23,7 @@ rules are in **Cross-platform is required** below.
 | `theme-picker` | Telescope dialog: search + `Results` left, `Preview` right | centered dialog, `820 × 0.7` |
 | `open-with` | Telescope dialog: search + tool list | centered dialog, `560 × 0.55` |
 | `worktree-flow` | Form / wizard dialog | centered dialog, `720 × 560` |
+| `theme-editor` | Form dialog: color fields + name/base/preview | centered dialog, `720 × 560` |
 | `tmux-prefix` | Which-key panel, one telescope pane | half-width popup, `frame: "none"`, centered, 100 px above the bottom |
 | `provider-usage` | Top-bar strip + detail card | strip lives in the top bar; card is a popup, `340` wide, height `150–560` |
 | `tmux-bar` | Top bar: tabs | full width, height comes from the layout |
