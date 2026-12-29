@@ -15,7 +15,7 @@
 // videos are copied here (base64 over exec) because the app only draws local files.
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, TextView, InputState, Input } from "gpui-base";
-import { props, readTextFile, watchFolder, exec, theme, settings, home, appHome, nextCommand, panes, spaces, focused, run, shared } from "herdr";
+import { props, readTextFile, watchFolder, exec, theme, settings, home, appHome, nextCommand, panes, spaces, focused, run, shared, closeOverlay } from "herdr";
 import { marked, splitChunks, capSource, refDefs, lexChunk, blocks, LEX_MAX } from "./lex.js";
 import { inlineMath, splitInline, texToUnicode } from "./tex.js";
 import { hash as bhash, diffBlocks, slug, labelOf, inlineRoles, footnoteBackId, alertOf, ALERTS, nextNumberMode, ordinals, gutterLabel, nextLook, nextMotion, parseCursorPref, cursorParts, LOOK_NAMES } from "./doc.js";
@@ -24,12 +24,11 @@ import { listFiles, parseRecent, pushRecent, rank, runs, previewSource, parseCon
 import { VIDEO_FPS, stopped, command, tick } from "./video.js";
 import { machineCandidates, STAT_SH, parseStats, CHUNK, CHUNK_SH, slices } from "./remote.js";
 
-// Figures (display math, Mermaid) are rendered by render/render.mjs into
-// .cache/r/<hash>.{svg,png}; the hash covers the source and the colors used.
+// Figures (display math) are rendered by render/render.mjs into
+// .cache/r/<hash>.svg; the hash covers the source and the colors used.
 const MOD = "herdr-md";
 const FIG = `mods/${MOD}/.cache/r`;
 function fnv(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16); }
-const isMermaid = tok => tok.type === "code" && /^mermaid\b/i.test(tok.lang || "");
 const isMath = tok => tok.type === "math" || (tok.type === "code" && /^(math|latex|tex)$/i.test(tok.lang || ""));
 
 // Body text in the person's terminal font (BerkeleyMono), falling back to Geist.
@@ -154,7 +153,15 @@ const squash = s => s.replace(/\s+/g, " ").trim().toLowerCase();
 
 export default class Md extends View {
   init(_props, cx) {
-    this.file = props()?.file ?? null;
+    const embedded = Boolean(_props?.embedded);
+    const p = embedded ? _props : (props() ?? {});
+    this.embedded = embedded;
+    this.overlay = !embedded && p.overlay ? p.overlay : null;
+    this.memory = typeof p.markdown === "string";
+    this.markdown = this.memory ? p.markdown : null;
+    this.docTitle = this.memory ? String(p.title || "Markdown") : null;
+    this.baseDir = this.memory && typeof p.baseDir === "string" && p.baseDir ? p.baseDir : null;
+    this.file = this.memory ? null : (p.file ?? null);
     this.blocks = []; this.error = null; this.codes = []; this.images = {}; this.figs = {}; this.videos = {}; this.videoList = []; this.born = Date.now() * 1e6; this.videoSeq = null; this.pendingVideo = null;
     this.noteAlpha = 1; this.typed = Infinity;
     this.offset = 0; this.motion = 0; this.heights = []; this.loadGen = 0; this.shown = null; this.viewH = 0; this.contentH = 0; this.colW = MAX_W - PAD * 2;
@@ -193,23 +200,31 @@ export default class Md extends View {
     // open passes { pick: true, dir: <shell cwd> }; the cmd-shift-o key passes no dir.
     // Without one it roots at the focused terminal's folder (read now: the new
     // pane takes focus right after), else at the newest recent file's, else home.
-    this.pickRoot = this.file ? null : (props()?.dir || null);
-    if (!this.file && !this.pickRoot) { const f = focused(); if (f?.terminal && f.cwd) this.pickRoot = f.cwd; }
-    if (!this.file && props()?.pick) cx.timer.after(30, cx => { this.openPicker(cx); cx.notify(); });
+    this.pickRoot = this.file || this.memory ? null : (p.dir || null);
+    if (!this.file && !this.memory && !this.pickRoot) { const f = focused(); if (f?.terminal && f.cwd) this.pickRoot = f.cwd; }
+    if (!this.file && !this.memory && p.pick) cx.timer.after(30, cx => { this.openPicker(cx); cx.notify(); });
     // Where this viewer's files live. The focused tab is read now: it is the pane this
     // one split from (the new pane takes focus right after). load() and the picker wait on it.
+    // In-memory documents (props.markdown) live here and need no file or remote lookup.
     this.on = null; this.rhome = null;
-    const p = props(), explicit = p && "machine" in p ? p.machine : undefined;
-    this.ready = this.locate(machineCandidates({ explicit, focusedTab: focused()?.tab, spaces: spaces(), panes: panes(), mod: MOD }));
-    this.remember(this.file);
+    if (this.memory) this.ready = Promise.resolve(true);
+    else {
+      const explicit = p && "machine" in p ? p.machine : undefined;
+      this.ready = this.locate(machineCandidates({ explicit, focusedTab: focused()?.tab, spaces: spaces(), panes: panes(), mod: MOD }));
+      this.remember(this.file);
+    }
     readTextFile(CURSOR_PREF()).catch(() => null).then(text => { const p = parseCursorPref(text); this.look = p.look; this.cmotion = p.motion; this.numbers = p.numbers; cx.notify(); });
     this.load(cx);
-    this.watch(cx);
-    this.watchNotes(cx);
+    if (!this.memory) {
+      this.watch(cx);
+      this.watchNotes(cx);
+    }
+    if (this.overlay) cx.timer.after(80, () => { try { this.handle.focus(); } catch {} });
     // "focus" also arrives when a popup over this pane closes, e.g. the leader
     // panel just before it runs pane.go. Take the keyboard only if this is still
     // the focused pane a moment later, or the keyboard stays here while focus moves on.
-    cx.spawn(async cx => {
+    // Embedded copies (another mod's right pane) don't own mod commands.
+    if (!this.embedded) cx.spawn(async cx => {
       for (;;) {
         const c = await nextCommand();
         // `mdh pick` (herdr-app do herdr-md.pick): the focused viewer opens its
@@ -223,11 +238,16 @@ export default class Md extends View {
           else if (mine.length === 1) { run("pane.focus", { pane: mine[0].pane }); this.openPicker(cx); }
           continue;
         }
-        // `herdr-md.open` after setShared("herdr-md.open", { file }): the shown tab's
-        // only viewer shows that local file in place. A remote viewer ignores it.
+        // `herdr-md.open` after setShared("herdr-md.open", { file }) or
+        // { markdown, title, baseDir }: the shown tab's only viewer shows it in place.
         if (c === "open") {
           const req = shared("herdr-md.open"), tab = focused()?.tab, mine = panes().filter(p => p.mod === MOD && p.tab === tab);
-          if (req?.file && mine.length === 1 && !this.on) this.navigate(req.file, null, cx, true);
+          if (mine.length === 1) {
+            if (typeof req?.markdown === "string") {
+              if (this.file || this.memory) this.history.push(this.snapshot());
+              this.showMemory(req.markdown, req.title, req.baseDir, cx);
+            } else if (req?.file && !this.on) this.navigate(req.file, null, cx, true);
+          }
           continue;
         }
         if (c !== "focus") continue;
@@ -295,14 +315,22 @@ export default class Md extends View {
 
   dropPart(dest) { exec("rm", ["-f", `${dest}.part`]).catch(() => {}); return false; }
 
+  linkBase() { return this.memory ? (this.baseDir || this.homeDir() || "/") : dirname(this.file); }
+  docKey() { return this.memory ? "memory:" + fnv(this.markdown ?? "") : this.file; }
+  snapshot() {
+    return this.memory
+      ? { memory: true, markdown: this.markdown, docTitle: this.docTitle, baseDir: this.baseDir, cursor: this.cursor }
+      : { file: this.file, cursor: this.cursor };
+  }
+
   // Read and lex the file in bounded chunks (lex.js), pausing between them so the
   // pane never blocks. A file not on screen yet shows its first chunk at once;
   // a reload swaps the whole document in when it's done. Everything that needs
   // the whole document (change marks, agent highlights, anchors, figures) waits
   // for the last chunk. A newer load (file changed, navigated) stops this one.
   load(cx) {
-    if (!this.file) return;   // the empty state (render) points at ctrl-p
-    const gen = ++this.loadGen, file = this.file, codes = [];
+    if (!this.file && !this.memory) return;   // the empty state (render) points at ctrl-p
+    const gen = ++this.loadGen, file = this.file, memory = this.memory, memoryText = this.markdown, docKey = this.docKey(), codes = [];
     const stale = () => gen !== this.loadGen;
     // This load's code editors replace the old ones when its blocks go on screen.
     const adopt = () => { if (this.codes !== codes) { this.codes.forEach(c => c.release?.()); this.codes = codes; } };
@@ -310,34 +338,37 @@ export default class Md extends View {
       try {
         let text = null, cap = null;
         await this.ready;
-        try { text = await this.rd(file); }
-        catch (e) {
-          // Herdr won't read a text file over 1 MiB: read its start instead.
-          if (!/exceeds/i.test(String(e))) throw e;
-          const [head, wc] = await Promise.all([this.ex("head", ["-c", String(LEX_MAX + 4096), file]), this.ex("wc", ["-l", file])]);
-          if (head.code !== 0) throw e;
-          text = head.stdout;
-          cap = { ...capSource(text, Math.min(LEX_MAX, text.length - 4096)), total: parseInt(wc.stdout, 10) || 0 };
+        if (memory) text = memoryText ?? "";
+        else {
+          try { text = await this.rd(file); }
+          catch (e) {
+            // Herdr won't read a text file over 1 MiB: read its start instead.
+            if (!/exceeds/i.test(String(e))) throw e;
+            const [head, wc] = await Promise.all([this.ex("head", ["-c", String(LEX_MAX + 4096), file]), this.ex("wc", ["-l", file])]);
+            if (head.code !== 0) throw e;
+            text = head.stdout;
+            cap = { ...capSource(text, Math.min(LEX_MAX, text.length - 4096)), total: parseInt(wc.stdout, 10) || 0 };
+          }
         }
         if (stale()) return;
         if (text === null) { this.error = this.on ? `File not found on ${this.on}` : "File not found"; return cx.notify(); }
         cap ??= capSource(text);
         const chunks = splitChunks(cap.text);
         const links = chunks.length > 1 ? refDefs(cap.text) : null;
-        const fresh = this.shown !== file, tokens = [], list = [];
+        const fresh = this.shown !== docKey, tokens = [], list = [];
         for (let k = 0; k < chunks.length; k++) {
           const c = chunks[k], toks = lexChunk(c.text, links);
           this.prepare(toks, codes);
           for (const x of toks) tokens.push(x);
           for (const b of blocks(c.text, toks, c.line - 1)) list.push(b);
           if (k === chunks.length - 1) break;
-          if (k === 0 && fresh) { adopt(); this.src = text; this.lines = cap.total; this.setBlocks(list.slice()); this.shown = file; cx.notify(); }
+          if (k === 0 && fresh) { adopt(); this.src = text; this.lines = cap.total; this.setBlocks(list.slice()); this.shown = docKey; cx.notify(); }
           await cx.sleep(1);
           if (stale()) { if (this.codes !== codes) codes.forEach(c => c.release?.()); return; }
         }
         if (cap.cut) list.push({ type: "notice", raw: "", from: cap.lines, to: cap.lines,
           text: `Showing the first ${cap.lines.toLocaleString()} lines of ${cap.total.toLocaleString()}: the file is too long to show whole. Open it in an editor for the rest.` });
-        adopt(); this.src = text; this.lines = cap.total; this.setBlocks(list); this.shown = file;
+        adopt(); this.src = text; this.lines = cap.total; this.setBlocks(list); this.shown = docKey;
         this.highlightAimed = false; this.applyFocus();
         await this.markChanges();
         if (stale()) return;
@@ -371,7 +402,7 @@ export default class Md extends View {
   // Reload when the file changes on disk. Herdr can't watch another machine's
   // folder, so a remote file (and its notes) is polled with stat instead.
   watch(cx) {
-    if (!this.file) return;
+    if (!this.file || this.memory) return;
     const gen = ++this.watchGen, dir = dirname(this.file);
     cx.spawn(async cx => {
       await this.ready;
@@ -431,6 +462,7 @@ export default class Md extends View {
   // pane, or in any viewer before: hashes are kept in ~/.cache/herdr-md/seen-*).
   async markChanges() {
     const hashes = this.blocks.map(b => bhash(b.raw.trim()));
+    if (this.memory) { this.changed = new Set(); this.removed = new Map(); this.lastHashes = hashes; this.highlightAimed = false; return; }
     await this.homeReady();
     const nd = this.notesDir(), seen = nd && `${nd}/seen-${noteKey(this.file)}`;
     let prev = this.lastHashes;
@@ -468,7 +500,7 @@ export default class Md extends View {
       return id === null ? cx.notify() : this.footnoteBack(id, cx);
     }
     if (url.startsWith("#")) {
-      this.history.push({ file: this.file, cursor: this.cursor });
+      this.history.push(this.snapshot());
       this.jumpAnchor(url.slice(1)); return cx.notify();
     }
     // Links come from untrusted documents: never hand `open` anything it could
@@ -477,15 +509,16 @@ export default class Md extends View {
     if (/^(https?|mailto):/i.test(url)) { exec("open", [url]); return; }
     if (/^[a-z][a-z0-9+.-]*:/i.test(url) && !url.startsWith("file:")) { this.flash = `not opening ${url.split(":")[0]}: links`; return cx.notify(); }
     const [path, frag = null] = url.replace(/^file:\/\//, "").split("#");
-    const abs = path.startsWith("/") ? path : `${dirname(this.file)}/${decodeURIComponent(path)}`.replace(/\/\.\//g, "/");
+    const abs = path.startsWith("/") ? path : `${this.linkBase()}/${decodeURIComponent(path)}`.replace(/\/\.\//g, "/");
     if (/\.(md|markdown|mdx)$/i.test(abs)) this.navigate(abs, frag, cx, true);
     else if (this.on) { this.flash = `${abs.split("/").pop()} is on ${this.on}: can't show it in Finder`; cx.notify(); }
     else { exec("open", ["-R", abs]); this.flash = "shown in Finder"; cx.notify(); }
   }
 
   navigate(file, frag, cx, push) {
-    if (push && this.file) this.history.push({ file: this.file, cursor: this.cursor });
-    if (file === this.file) { if (frag) this.jumpAnchor(frag); return cx.notify(); }
+    if (push && (this.file || this.memory)) this.history.push(this.snapshot());
+    if (!this.memory && file === this.file) { if (frag) this.jumpAnchor(frag); return cx.notify(); }
+    this.memory = false; this.markdown = null; this.docTitle = null; this.baseDir = null;
     this.file = file.replace(/\/[^/]+\/\.\.\//g, "/"); this.remember(this.file);
     // Another file's heights would size its far rows, which spacers never re-measure.
     this.folded.clear(); this.offset = 0; this.motion = 0; this.cursor = 0; this.anchor = null; this.heights = [];
@@ -495,19 +528,39 @@ export default class Md extends View {
     this.load(cx); this.watch(cx); this.readNotes(cx);
   }
 
+  // Show an in-memory Markdown document (props.markdown or herdr-md.open).
+  showMemory(markdown, title, baseDir, cx) {
+    this.memory = true; this.markdown = String(markdown ?? "");
+    this.docTitle = String(title || "Markdown");
+    this.baseDir = typeof baseDir === "string" && baseDir ? baseDir : null;
+    this.file = null; this.on = null; this.rhome = null; this.ready = Promise.resolve(true);
+    this.watchGen++;
+    this.folded.clear(); this.offset = 0; this.motion = 0; this.cursor = 0; this.anchor = null; this.heights = [];
+    this.eqX.clear(); this.flows.clear();
+    this.lastHashes = null; this.changed = new Set(); this.removed = new Map(); this.seq = null; this.aim = null;
+    this.notes = { highlights: [] }; this.marks = new Map();
+    this.pendingAnchor = null; this.restore = null; this.error = null;
+    this.load(cx); cx.notify();
+  }
+
   // A footnote's ↩: back to the reference that was followed here, else to the first one.
   footnoteBack(id, cx) {
     const h = this.history[this.history.length - 1], ref = new RegExp(`\\[\\^${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\](?!:)`);
-    if (h?.file === this.file && ref.test(this.blocks[h.cursor]?.raw ?? "")) return this.back(cx);
+    if (h && (h.memory ? this.memory : !this.memory && h.file === this.file) && ref.test(this.blocks[h.cursor]?.raw ?? "")) return this.back(cx);
     const i = this.labels.get(`^${id}`)?.ref;
     if (i === undefined) return;
-    this.history.push({ file: this.file, cursor: this.cursor });
+    this.history.push(this.snapshot());
     this.cursor = i; this.aimAt(i); cx.notify();
   }
 
   back(cx) {
     const h = this.history.pop(); if (!h) return;
-    if (h.file === this.file) { this.cursor = h.cursor; this.aimAt(h.cursor); return cx.notify(); }
+    if (h.memory) {
+      this.showMemory(h.markdown, h.docTitle, h.baseDir, cx);
+      this.restore = { cursor: h.cursor };
+      return cx.notify();
+    }
+    if (!this.memory && h.file === this.file) { this.cursor = h.cursor; this.aimAt(h.cursor); return cx.notify(); }
     this.navigate(h.file, null, cx, false); this.restore = { cursor: h.cursor };
   }
 
@@ -526,6 +579,7 @@ export default class Md extends View {
   }
 
   async readNotes(cx) {
+    if (this.memory) { this.notes = { highlights: [] }; this.marks = new Map(); return; }
     if (!this.file) return;
     let n = null;
     await this.ready; await this.homeReady();
@@ -703,7 +757,7 @@ export default class Md extends View {
     await exec("mkdir", ["-p", `${appHome()}/${CACHE}`]);
     for (const href of [...new Set(srcs)]) {
       if (/^[a-z]+:\/\//i.test(href)) { this.images[href] = { remote: true }; continue; }
-      let abs = href.startsWith("/") ? href : `${dirname(this.file)}/${decodeURIComponent(href)}`;
+      let abs = href.startsWith("/") ? href : `${this.linkBase()}/${decodeURIComponent(href)}`;
       const ext = (abs.split(".").pop() || "png").toLowerCase();
       const name = (this.on ? this.on.replace(/[^A-Za-z0-9._-]/g, "_") + "_" : "") + abs.replace(/[^a-zA-Z0-9]+/g, "_").slice(-120) + "." + ext;
       const local = `${appHome()}/${CACHE}/${name}`;
@@ -740,7 +794,7 @@ export default class Md extends View {
     for (const href of this.videoList) {
       const v = this.videos[href] ??= {};
       if (/^[a-z][a-z0-9+.-]*:/i.test(href)) { v.remote = true; continue; }
-      const src = href.startsWith("/") ? href : `${dirname(this.file)}/${decodeURIComponent(href)}`;
+      const src = href.startsWith("/") ? href : `${this.linkBase()}/${decodeURIComponent(href)}`;
       let sig;
       if (this.on) {
         // ffmpeg runs here, so a remote clip is copied first (once per mtime+size).
@@ -877,7 +931,7 @@ export default class Md extends View {
 
   figKey(tok) {
     const t = theme();
-    return fnv(JSON.stringify([isMath(tok) ? "m" : "d", tok.text, t.foreground, t.surface, settings().font_family, isMath(tok) ? MATH_EX : 1]));
+    return fnv(JSON.stringify(["m", tok.text, t.foreground, t.surface, settings().font_family, MATH_EX]));
   }
 
   // What figures are drawn with: a change (a theme switch) renders them again.
@@ -886,21 +940,19 @@ export default class Md extends View {
     return [t.foreground, t.surface, t.raised, t.background, t.ansi4, t.ansi5, t.dim, settings().font_family].join("|");
   }
 
-  // Render every display formula and Mermaid diagram not already cached, in one
-  // batch (one Chrome launch for all diagrams). A figure keeps showing its old
-  // image (the last theme's) until the new one is ready, so nothing jumps.
+  // Render every display formula not already cached, in one batch. A figure
+  // keeps showing its old image until the new one is ready, so nothing jumps.
   async renderFigures(tokens) {
     const t = theme(), font = settings().font_family || "sans-serif", jobs = [], waiting = [];
     const root = `${appHome()}/${FIG}`;
     marked.walkTokens(tokens, tok => {
-      if (!isMath(tok) && !isMermaid(tok)) return;
+      if (!isMath(tok)) return;
       const key = this.figKey(tok);
       if (this.figs[key]?.path || this.figs[key]?.error || !tok.fig || !this.figs[tok.fig]?.path) tok.fig = key;
       else waiting.push([tok, key]);
       if (this.figs[key]?.path || this.figs[key]?.error || this.figs[key]?.pending) return;
       this.figs[key] = { pending: true };
-      jobs.push({ kind: isMath(tok) ? "math" : "mermaid", src: tok.text, out: `${root}/${key}.${isMath(tok) ? "svg" : "png"}`, color: t.foreground, exPx: MATH_EX, font,
-        colors: { fg: t.foreground, surface: t.surface, raised: t.raised, bg: t.background, blue: t.ansi4, purple: t.ansi5, dim: t.dim } });
+      jobs.push({ kind: "math", src: tok.text, out: `${root}/${key}.svg`, color: t.foreground, exPx: MATH_EX, font });
     });
     if (!jobs.length) { for (const [tok, key] of waiting) tok.fig = key; return; }
     try {
@@ -910,14 +962,14 @@ export default class Md extends View {
       const out = JSON.parse(r.stdout);
       for (const res of out) {
         const key = res.out.split("/").pop().replace(/\.\w+$/, "");
-        this.figs[key] = res.error ? { error: res.error } : { path: `${FIG}/${key}.${res.out.split(".").pop()}`, w: res.w, h: res.h };
+        this.figs[key] = res.error ? { error: res.error } : { path: `${FIG}/${key}.svg`, w: res.w, h: res.h };
       }
     } catch (e) { for (const j of jobs) this.figs[j.out.split("/").pop().replace(/\.\w+$/, "")] = { error: String(e) }; }
     for (const [tok, key] of waiting) tok.fig = key;
   }
 
   // Run the batch renderer, installing its npm packages on first use
-  // (MathJax and mermaid-cli; Chrome itself is not downloaded).
+  // (MathJax; no browser is needed).
   async runRenderer(jobs) {
     const dir = `${appHome()}/mods/${MOD}/render`;
     // One promise, so figures and inline formulas met together share one npm install.
@@ -937,13 +989,13 @@ export default class Md extends View {
     // without waiting a frame for renderFigures to repoint tok.fig.
     if (tok.liveSig !== this.figSig) { tok.liveSig = this.figSig; tok.liveKey = this.figKey(tok); }   // hashed once per theme, not per frame
     const live = this.figs[tok.liveKey];
-    const f = (live?.path ? live : this.figs[tok.fig]) ?? { pending: true }, math = isMath(tok);
+    const f = (live?.path ? live : this.figs[tok.fig]) ?? { pending: true };
     if (f.path) {
-      const max = this.colW - (math ? 0 : 34);
+      const max = this.colW;
       // Equations keep one size, as on GitHub: a wide one scrolls sideways instead of shrinking.
       // Not overflow_x_scroll: GPUI turns vertical wheel moves into horizontal ones
       // there, so the page would stop scrolling under the pointer.
-      if (math && f.w > max) {
+      if (f.w > max) {
         const room = max - (tok.eqNum ? 48 : 0), x = Math.min(this.eqX.get(id) ?? 0, f.w - room);
         return h_flex().w_full().items_center().py(10).gap(8)
           .child(div().id(`${id}-x`).relative().flex_1().min_w(0).h(f.h + 8).overflow_hidden()
@@ -959,13 +1011,11 @@ export default class Md extends View {
           .when(Boolean(tok.eqNum), el => el.child(div().flex_none().text_size(13).text_color(t.dim).child(`(${tok.eqNum})`)));
       }
       let w = f.w, h = f.h; if (w > max) { h = Math.round(h * max / w); w = max; }
-      return math
-        ? h_flex().w_full().items_center().py(10)
-            .child(div().flex_1()).child(image(f.path).w(w).h(h))
-            .child(div().flex_1().text_right().text_size(13).text_color(t.dim).child(tok.eqNum ? `(${tok.eqNum})` : ""))
-        : h_flex().w_full().justify_center().my(8).p(16).rounded(8).bg(t.surface).border_1().border_color(t.border).child(image(f.path).w(w).h(h));
+      return h_flex().w_full().items_center().py(10)
+        .child(div().flex_1()).child(image(f.path).w(w).h(h))
+        .child(div().flex_1().text_right().text_size(13).text_color(t.dim).child(tok.eqNum ? `(${tok.eqNum})` : ""));
     }
-    const label = f.error ? `${math ? "math" : "mermaid"} · couldn't render: ${f.error}` : `${math ? "math" : "mermaid"} · ${tok.pv ? "rendered when opened" : "rendering…"}`;
+    const label = f.error ? `math · couldn't render: ${f.error}` : `math · ${tok.pv ? "rendered when opened" : "rendering…"}`;
     return v_flex().my(8).rounded(8).overflow_hidden().border_1().border_color(f.error ? t.blocked : t.border).bg(t.surface)
       .child(div().px(12).py(4).text_size(12).text_color(f.error ? t.blocked : t.dim).child(label))
       .child(div().px(12).pb(8).text_size(13).text_color(t.muted).child(tok.text));
@@ -1122,7 +1172,7 @@ export default class Md extends View {
       case "notice":   // a file cut at LEX_MAX (lex.js)
         return div().my(10).px(14).py(10).rounded(8).bg(t.ansi3 + "1c").border_l(3).border_color(t.ansi3).text_size(14).text_color(t.foreground).child(tok.text);
       case "code": {
-        if (isMath(tok) || isMermaid(tok)) return this.figure(tok, id, t);
+        if (isMath(tok)) return this.figure(tok, id, t);
         const lines = tok.text.split("\n").length;
         return v_flex().my(8).rounded(8).overflow_hidden().border_1().border_color(t.border).bg(t.surface)
           .child(h_flex().h(28).px(12).items_center().justify_between().border_b(1).border_color(t.border).text_size(12).text_color(t.dim)
@@ -1333,16 +1383,15 @@ export default class Md extends View {
 
   // ---- zoom: Enter on a diagram or image fills the pane with it ----
   // gpui-kit has no scale transform, so zooming resizes the image and panning
-  // moves it; GPUI animates left/top/width/height natively. A Mermaid diagram
-  // is re-rendered at 4x on open so it stays sharp when zoomed in.
+  // moves it; GPUI animates left/top/width/height natively.
   zoomTarget(b) {
     if (b.type === "paragraph") {
       const im = b.tokens.find(x => x.type === "image"), img = im && this.images[im.href];
       return img?.path ? { path: img.path, w: img.w, h: img.h } : null;
     }
-    if (b.type === "math" || (b.type === "code" && (isMath(b) || isMermaid(b)))) {
+    if (b.type === "math" || (b.type === "code" && isMath(b))) {
       const f = this.figs[b.fig];
-      return f?.path ? { path: f.path, w: f.w, h: f.h, tok: isMermaid(b) ? b : null } : null;
+      return f?.path ? { path: f.path, w: f.w, h: f.h } : null;
     }
     return null;
   }
@@ -1352,22 +1401,7 @@ export default class Md extends View {
     this.zoom = { ...z, hi: null, show: z.path, in: 0, motion: 0, drag: null };
     this.fitZoom(0.92); this.zoom.motion = 0; cx.notify();
     cx.timer.after(16, cx => { if (!this.zoom) return; this.zoom.in = 1; this.zoom.motion = 320; this.fitZoom(); cx.notify(); });
-    if (z.tok) this.hiRes(z.tok, cx);
     return true;
-  }
-
-  // The 4x PNG loads invisibly first (image() shows nothing while it decodes),
-  // then replaces the 2x one in place.
-  hiRes(tok, cx) {
-    const t = theme(), root = `${appHome()}/${FIG}`, out = `${root}/${tok.fig}@4.png`, z = this.zoom;
-    cx.spawn(async cx => {
-      const r = await this.runRenderer(JSON.stringify([{ kind: "mermaid", scale: 4, src: tok.text, out, font: settings().font_family || "sans-serif",
-        colors: { fg: t.foreground, surface: t.surface, raised: t.raised, bg: t.background, blue: t.ansi4, purple: t.ansi5, dim: t.dim } }]));
-      let res = null; try { res = JSON.parse(r.stdout)[0]; } catch {}
-      if (this.zoom !== z || !res || res.error) return;
-      z.hi = `${FIG}/${tok.fig}@4.png`; cx.notify();
-      cx.timer.after(600, cx => { if (this.zoom === z) { z.show = z.hi; z.hi = null; cx.notify(); } });
-    });
   }
 
   zoomArea() { return { vw: Math.max(100, this.viewW), vh: Math.max(100, this.viewH) }; }
@@ -1605,7 +1639,7 @@ export default class Md extends View {
           pv.blocks = all.slice(0, PV_BLOCKS); pv.more = all.length - pv.blocks.length; pv.cut = src.cut; pv.lines = (text.match(/\n/g)?.length ?? 0) + 1;
           // The blocks' own tokens (a list item's list), each made once.
           const top = [...new Set(pv.blocks.map(b => b.type === "listitem" ? b.list : b.type === "trow" ? b.table : b.type === "pline" ? b.para : b))];
-          marked.walkTokens(top, tok => { tok.pv = true; if (isMath(tok) || isMermaid(tok)) tok.fig = this.figKey(tok); });
+          marked.walkTokens(top, tok => { tok.pv = true; if (isMath(tok)) tok.fig = this.figKey(tok); });
           this.prepare(top, pv.codes);
         } catch (e) { pv.blocks = []; pv.error = `couldn't preview: ${String(e).slice(0, 100)}`; }
         this.pvCache.set(abs, pv);
@@ -1893,7 +1927,7 @@ export default class Md extends View {
       const head = top.r < 0 ? src.slice(top.from - 1, top.to) : src.slice(top.from - 3, top.from - 1);
       if (head.length === 2) text = `${head.join("\n")}\n${text}`;
     }
-    return { file: this.file, lines: [from, to], text };
+    return { file: this.file ?? this.docTitle ?? null, lines: [from, to], text };
   }
 
   // The motion's loop runs on a clock shared by every view, so a cursor that just
@@ -1915,6 +1949,7 @@ export default class Md extends View {
 
   // Pin the selection for Claude: `mdh sel` prints it.
   share() {
+    if (this.memory) { this.flash = "pinning needs a saved markdown file"; return; }
     const sel = this.selection();
     this.picked = this.range();
     const nd = this.notesDir();
@@ -2002,6 +2037,7 @@ export default class Md extends View {
       case "escape":
         if (this.anchor !== null) this.anchor = null;
         else if (this.searching) return this.closeSearch(cx);
+        else if (this.overlay) { closeOverlay(this.overlay); return cx.notify(); }
         else { this.picked = null; const nd = this.notesDir(); if (nd) this.ex("rm", ["-f", `${nd}/selection.json`]).catch(() => {}); }
         return cx.notify();
       case "#": this.numbers = nextNumberMode(this.numbers); this.flash = `line numbers: ${this.numbers}`; this.saveCursor(); return cx.notify();
@@ -2010,7 +2046,11 @@ export default class Md extends View {
       case "O": return this.openVideo(cx);
       case "/": return this.openSearch(cx);
       case "?": case "h": return this.openHelp(cx);
-      case "q": { const me = panes().find(p => p.focused && p.mod === MOD); if (me) run("pane.close", { pane: me.pane }); return; }
+      case "q": {
+        if (this.overlay) { closeOverlay(this.overlay); return; }
+        if (!this.embedded) { const me = panes().find(p => p.focused && p.mod === MOD); if (me) run("pane.close", { pane: me.pane }); }
+        return;
+      }
       case "n": case "N": {
         if (this.matches.length) { this.step(k === "n" ? 1 : -1); this.cursor = this.matches[this.mi]; return cx.notify(); }
         const c = this.notes.highlights.length; if (!c) return;
@@ -2053,7 +2093,7 @@ export default class Md extends View {
     const thumbY = thumbH ? (this.viewH - thumbH) * this.offset / (this.contentH - this.viewH) : 0;
     return v_flex().id("md").size_full().min_h(0).bg(t.background).text_color(t.foreground)
       .track_focus(this.handle).on_key_down((e, cx) => { this.keys(e, cx); this.rest(cx); })
-      .child(this.headerBar(t))
+      .when(!this.embedded, el => el.child(this.headerBar(t)))
       .child(div().id("md-view").flex_1().min_h(0).relative().overflow_hidden()
         .on_size_change((size, cx) => { this.viewH = size.height / Z(); this.viewW = size.width / Z(); if (this.zoom) this.clampZoom(); this.offset = this.clamp(this.offset); this.reaim(); cx.notify(); })
         .on_scroll_wheel((e, cx) => { if (!this.zoom) this.scrollBy(-e.delta.y / Z(), cx); })
@@ -2061,7 +2101,7 @@ export default class Md extends View {
         .on_mouse_up("left", (_e, cx) => { if (this.barDrag) { this.barDrag = null; cx.notify(); } })
         // A release outside the pane never reaches it, so leaving the pane ends a drag.
         .on_hover((hovered, cx) => { if (!hovered && this.barDrag) { this.barDrag = null; cx.notify(); } })
-        .on_mouse_down("left", () => { this.barDrag = null; })
+        .on_mouse_down("left", (_e, cx) => { this.barDrag = null; if (this.overlay) cx.stop_propagation(); })
         .child(div().id("md-content").absolute().left(0).w_full().top(-this.offset)
           .transition("top", { duration: this.motion, easing: this.motion === GLIDE ? "ease-in-out" : "ease-out" })
           .on_size_change((size, cx) => { this.contentH = size.height / Z(); this.reaim(); cx.notify(); })
@@ -2071,7 +2111,7 @@ export default class Md extends View {
               .when(Boolean(this.error), el => el.child(div().text_color(t.blocked).child(this.error)))
               .children(this.blocks.map((tok, i) => this.near[i] ? this.row(tok, i, t) : this.spacer(tok, i)))
               .when(this.removed.has(this.blocks.length), el => el.child(this.removedMark(this.removed.get(this.blocks.length), t))))))
-        .when(!this.file && !this.error, el => el.child(this.emptyState(t)))
+        .when(!this.file && !this.memory && !this.error, el => el.child(this.emptyState(t)))
         .when(thumbH > 0, el => el.child(div().id("md-bar").absolute().top(0).right(0).w(14).h_full()
           .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.grabBar(e, thumbH, thumbY, cx); })
           .on_mouse_up("left", (_e, cx) => { this.barDrag = null; cx.notify(); })
@@ -2089,7 +2129,7 @@ export default class Md extends View {
           .child(div().id("md-search-close").px(4).cursor_pointer().text_color(t.dim).hover(s => s.text_color(t.foreground))
             .on_click((_e, cx) => this.closeSearch(cx)).child("✕"))))
         .when(Boolean(this.pick), el => el.child(this.pickPanel(t))))
-      .child(this.statusBar(t));
+      .when(!this.embedded, el => el.child(this.statusBar(t)));
   }
 
   // No file yet (an empty viewer, or Esc in its picker): one calm line pointing at ctrl-p.
@@ -2105,14 +2145,21 @@ export default class Md extends View {
 
   // Top: where you are. The file (home shortened), and a crumb back after a link.
   headerBar(t) {
-    const path = this.tilde((this.file ?? "")), name = path.split("/").pop(), dir = path.slice(0, path.length - name.length);
-    const prev = this.history.length ? this.history[this.history.length - 1].file.split("/").pop() : null;
+    const virtual = this.memory;
+    const path = virtual ? "" : this.tilde((this.file ?? ""));
+    const name = virtual ? (this.docTitle || "Markdown") : path.split("/").pop();
+    const dir = virtual ? "" : path.slice(0, path.length - name.length);
+    const last = this.history.length ? this.history[this.history.length - 1] : null;
+    const prev = last ? (last.memory ? (last.docTitle || "Markdown") : last.file.split("/").pop()) : null;
     return h_flex().h(30).flex_none().px(14).gap(10).items_center().bg(t.chrome).border_b(1).border_color(t.border).text_size(12)
       .when(Boolean(prev), el => el.child(div().id("md-back").px(6).rounded(4).cursor_pointer().text_color(t.accent).hover(s => s.bg(t.hover))
         .on_click((_e, cx) => this.back(cx)).child(`← ${prev}`)))
       .when(Boolean(this.on), el => el.child(div().flex_none().px(6).rounded(4).bg(t.accent + "26").text_color(t.accent).child(this.on)))
+      .when(virtual, el => el.child(div().flex_none().px(6).rounded(4).bg(t.surface).text_color(t.muted).child("memory")))
       .child(h_flex().flex_1().min_w(0).items_center().child(div().truncate().text_color(t.dim).child(dir)).child(div().flex_none().text_color(t.foreground).font_semibold().child(name)))
-      .when(this.changed.size > 0, el => el.child(div().px(8).rounded(4).bg(t.ansi2 + "22").text_color(t.ansi2).child(`${this.changed.size} changed`)));
+      .when(this.changed.size > 0, el => el.child(div().px(8).rounded(4).bg(t.ansi2 + "22").text_color(t.ansi2).child(`${this.changed.size} changed`)))
+      .when(Boolean(this.overlay), el => el.child(div().id("md-overlay-close").px(6).cursor_pointer().text_color(t.muted)
+        .hover(s => s.text_color(t.foreground)).on_click((_e, cx) => { cx.stop_propagation(); closeOverlay(this.overlay); }).child("✕")));
   }
 
   // Bottom: a vim-style status line. Mode and messages left; section, line and progress right.

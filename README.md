@@ -86,9 +86,132 @@ Note: see `https://coderwall.com/p/pb1uzq/z-shell-colors` for more background co
    ~/Documents/dotfiles/herdr-app/link.sh
    ```
    It links `settings.json`, `keys.json` (and `programs.json` if present), every
-   `layouts/*.json`, `themes/*.json` and `mods/*/` in this repo. Safe to re-run;
-   it never replaces a real file or folder.
+   `layouts/*.json` (and `layouts/*.svg` previews), `themes/*.json` and `mods/*/`
+   in this repo, and links the `mdh` CLI onto `~/.local/bin`. `mods/herdr-md/` is
+   copied (not linked) to `~/.config/herdr-app/mods/herdr-md` because the markdown
+   viewer writes its cache and first-run renderer install inside its own folder.
+   It also runs `install-huntaway.sh` and `install-terminal-chat.sh`, which fetch
+   their pinned external layout/mod into the local Herdr home (skipped when
+   already installed). Safe to re-run; it never replaces a real file or folder
+   it did not create.
 4. Verify: `herdr-app status` shows `"errors": []`.
+
+### Huntaway layout
+
+The [Huntaway](https://github.com/Hon-Lu/herdr-threads/tree/main/herdr-huntaway/huntaway)
+layout (Apache 2.0) is not vendored in this repo.
+`herdr-app/install-huntaway.sh` fetches Hon-Lu/herdr-threads at the pinned
+commit `b94585c` and installs real copies of `layouts/huntaway.json`,
+`layouts/huntaway.svg` and the `huntaway-*` mods into `~/.config/herdr-app/`.
+The repo only keeps that command and the key bindings in `keys.json`; the
+installed files live in local config, so `huntaway-chrome`'s run-time layout
+rewrites and generated mod files never dirty the repo. `link.sh` runs the
+installer automatically; a marker at `~/.config/herdr-app/.huntaway-commit`
+makes later runs skip the download. On a new machine the same `link.sh`
+command restores everything (needs `git` and network the first time).
+
+It turns the window into frosted cards on a blurred wallpaper: spaces with
+their agents underneath, a tab card with a sliding yellow selection, a bell
+inbox for agents waiting on you, a Files/Changes panel, and the New space
+dialog. It follows dark and light themes.
+
+- Run `herdr-app/install-huntaway.sh` alone to install or refresh it; bump the
+  `commit` in that script to update from upstream, then rerun `link.sh`.
+- Switch to it from the layout picker, Settings, or
+  `herdr-app do layout.switch --name huntaway`; `Ctrl+Shift+L` cycles layouts.
+  `Ctrl+Shift+N` opens New space while Huntaway shows (`keys.json`
+  `layout:huntaway`), and `Ctrl+Shift+I` jumps to the waiting agent at the top
+  of the bell list (`global`).
+- The mods run `git` for branch and change info and use the platform's file
+  tools (`open`, `Start-Process`, `xdg-open`, Trash/Recycle Bin) to view and
+  manage files; the Files panel's Markdown preview downloads web images into
+  `~/.config/herdr-app/.cache/huntaway-files/`. Files also browses folders of
+  ssh machines when a space is on another machine.
+- These are restyled copies of Herdr's own `spaces`, `tabs`, `pane`,
+  `workspace-chrome`, `workspace-status` and `changes` mods, so after a Herdr
+  update compare them with the shipped originals if something looks off.
+- `huntaway-chrome` swaps the installed layout's pane fill, rims and wallpaper
+  when the theme or appearance changes. Rerunning the installer replaces the
+  installed copies, so reapply manual tweaks (such as your own wallpaper)
+  afterwards.
+
+### Markdown viewer (`herdr-md`)
+
+The repo ships the unchanged [herdr-md](https://github.com/ryanthedev/herdr-md)
+mod in `herdr-app/mods/herdr-md/` (its `RECIPE.md` is inside). After `link.sh`
+it is installed as a copy at `~/.config/herdr-app/mods/herdr-md` and `mdh` is
+on PATH, so a new machine restores it with the same command.
+
+- Open a markdown file in a pane with `mdh open FILE` (or have an agent run
+  `mdh hl FILE --lines 40-52 --note "…"` and `mdh sel`).
+- Needs Python 3 for `mdh` (already on macOS).
+- Math and Mermaid diagrams are optional: they need Node.js + npm (the mod
+  runs `npm install` in its `render/` folder the first time, ~400 MB) and, for
+  Mermaid only, an installed Chrome/Chromium/Brave/Edge. Without them the rest
+  of the viewer works and figures show their source.
+- After pulling changes to the mod, run `link.sh` again to refresh the copy;
+  its `.cache/` and `render/node_modules/` are kept.
+
+### Agent chat (`chat`)
+
+`herdr-app/mods/chat/` is a native chat pane for the CLIs you already use:
+**OpenCode, Pi, omp, Claude Code and Codex** (whichever are installed and
+signed in). Open it from the command palette with **New chat**; pick the
+agent and folder and it opens in a new tab. The chat runs the CLI through a
+small local host started with `hc run --bg`, streams thinking/tool calls/
+markdown, syntax-highlighted dark code cards and light white-background
+PlantUML diagrams (dark header, simple monochrome diagram, source switch and
+PNG export), and supports approvals, questions, searchable model/variant/mode pickers,
+`/` commands, `@` files, attachments, stop/steer/follow-up and `hc send`/
+`hc read`. It talks only to each CLI's own stdio protocol with your existing
+login; it makes no provider API calls of its own. Needs Node 20+ on PATH;
+PlantUML diagrams use a local `plantuml` CLI or `plantuml.jar` under
+`~/.config/herdr-app/data/chat/render/` (or `data/plantuml/plantuml.jar`).
+Details and later phases are in `herdr-app/mods/chat/RECIPE.md`; `link.sh`
+links the mod automatically.
+
+### Agent Chat for Claude Code (`terminal-chat`)
+
+This is a **separate mod** from our `chat` mod above: it lives at
+`~/.config/herdr-app/mods/terminal-chat` (installed by
+`herdr-app/install-terminal-chat.sh` from Hon-Lu/herdr-threads at pinned
+commit `b94585c`), uses `~/.config/herdr-app/data/terminal-chat`, and has its
+own palette entry **Open Agent Chat**. Our chat mod is still **New chat** and
+`mods/chat`; the two do not share files or commands. Like Huntaway, it is not
+vendored in the repo; `link.sh` runs the installer automatically and skips it
+when the pinned commit is already installed.
+
+- Start or focus a terminal running **Claude Code** in the current tab, then
+  open the command palette and choose **Open Agent Chat**. With one Claude
+  agent in the tab, its chat splits to the right of that terminal; with
+  several, a small list asks which one. With no local Claude agent it shows
+  "No local Claude Code agent in this tab". Close the chat pane like any pane;
+  the Claude agent keeps running in its terminal.
+- It reads Claude Code's session log and screen and types into its terminal,
+  so the conversation and the terminal stay in sync. Only local Claude Code is
+  supported today (not SSH tabs, Codex, OpenCode or Pi). Use our `chat` mod's
+  **New chat** for those CLIs.
+- In the composer, `/` lists Claude Code commands and skills, `@` mentions
+  files, and the chips switch model, effort and permission mode. Messages,
+  tool calls and sub-agent reports are shown in the chat; text files can be
+  opened/located from file rows. `Esc` and Stop can interrupt a pending send;
+  if a send says not confirmed, check the terminal or dismiss it (dismissal
+  never resends).
+- The context card shows usage; in this layout it has **Turn on usage limits**
+  (and Turn off once on). That wraps Claude Code's `statusLine` setting with a
+  local relay and restores the previous command when turned off. Turn it off
+  before removing the mod. Mermaid diagrams use Node.js (`mermaid/render.cjs`).
+- Run `herdr-app/install-terminal-chat.sh` alone to reinstall; bump `commit` in
+  that script to update, then rerun `link.sh`.
+
+### PlantUML viewer (`plantuml`)
+
+The separate `herdr-app/mods/plantuml/` mod opens `.puml` files as a rendered
+diagram in their own pane (palette **Open PlantUML file**, `pane.split`/`tab.new`
+with `mod: "plantuml", props: { file }`, or a `.puml` link in a chat message),
+with Source/Rendered toggle, **Export PNG**, Reload and Open…; edits to the
+file re-render automatically. It uses the same white/light monochrome PlantUML
+style as chat but is independent of the chat mod. `link.sh` links it too.
 
 `settings.json` holds the look: `theme`, `colors`, `font`, `font_size`, `zoom`, sounds.
 It asks for FiraCode Nerd Font; install it from `fonts/FiraCode.zip` on a fresh machine.

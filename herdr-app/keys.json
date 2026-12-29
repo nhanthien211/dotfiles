@@ -60,7 +60,8 @@
     "ctrl-7": "space.select:7",
     "ctrl-8": "space.select:8",
     "ctrl-9": "space.select:9",
-    "ctrl-space": "mod.open:tmux-prefix"
+    "ctrl-space": "mod.open:tmux-prefix",
+    "ctrl-shift-i": "huntaway-inbox.next"
   },
   "layout:herdr-tui": {
     "cmd-e": "layout.toggle:panel",
@@ -69,6 +70,22 @@
     "cmd-alt-=": "tui-agents-list.grow-task",
     "cmd-alt--": "tui-agents-list.shrink-task",
     "cmd-alt-+": "tui-agents-list.grow-task"
+  },
+  "layout:huntaway": {
+    "ctrl-shift-n": "mod.open:huntaway-newspace"
+  },
+  "layout:threads": {
+    "ctrl-shift-t": "mod.open:threads-new",
+    "ctrl-shift-d": "threads-details.toggle",
+    "ctrl-shift-j": "layout.toggle:panel",
+    "ctrl-shift-up": "threads-sidebar.prev",
+    "ctrl-shift-down": "threads-sidebar.next",
+    "ctrl-shift-]": "threads-panel.next",
+    "ctrl-shift-[": "threads-panel.prev",
+    "ctrl-shift-g": "mod.open:threads-goto",
+    "ctrl-shift-m": "threads-header.mentions",
+    "ctrl-shift-k": "threads-header.chat",
+    "f11": "threads-header.expand"
   },
   "terminal": {
     "cmd-f": "terminal.search",

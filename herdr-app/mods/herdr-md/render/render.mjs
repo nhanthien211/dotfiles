@@ -1,8 +1,6 @@
-// Batch renderer for the md viewer: TeX -> SVG (MathJax, no browser) and
-// Mermaid -> PNG (mermaid-cli driving the installed Chrome, one browser per batch).
+// Batch renderer for the md viewer: TeX -> SVG (MathJax, no browser).
 //   node render.mjs '<jobs JSON>' | jobs.json   ->  prints [{ out, w, h, error? }] (w/h in CSS px)
-// jobs: [{ kind: "math" | "mermaid", src, out, color, font, display?, scale? }]
-// scale: Mermaid's device pixel ratio (default 2; the zoom overlay asks for 4).
+// jobs: [{ kind: "math", src, out, color, font, display?, inline? }]
 // A job whose `out` exists is skipped (outputs are named by content hash).
 import fs from "node:fs";
 
@@ -12,7 +10,6 @@ const arg = process.argv[2] ?? "[]";
 const jobs = JSON.parse(arg.trimStart().startsWith("[") ? arg : fs.readFileSync(arg, "utf8"));
 const results = [];
 
-function pngSize(buf) { return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) }; }
 function svgSize(svg, exPx) {
   const w = svg.match(/width="([\d.]+)ex"/), h = svg.match(/height="([\d.]+)ex"/);
   return { w: Math.ceil(+w[1] * exPx), h: Math.ceil(+h[1] * exPx) };
@@ -60,63 +57,14 @@ function inlineSvg(job, svg) {
   return { w, h: H };
 }
 
-// ---- mermaid ----
-// An installed Chrome-family browser drives Mermaid; none is downloaded.
-function chrome() {
-  const found = [
-    process.env.PUPPETEER_EXECUTABLE_PATH, process.env.CHROME_PATH,
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "/Applications/Chromium.app/Contents/MacOS/Chromium",
-    "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
-    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-    "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser",
-    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-  ].find(p => p && fs.existsSync(p));
-  if (!found) throw new Error("Mermaid needs Chrome, Chromium, Brave or Edge installed (or set CHROME_PATH)");
-  return found;
-}
-let browser, renderMermaid;
-async function mermaid(job) {
-  if (!browser) {
-    ({ renderMermaid } = await import("@mermaid-js/mermaid-cli"));
-    const puppeteer = (await import("puppeteer")).default;
-    browser = await puppeteer.launch({ headless: "shell", executablePath: chrome() });
-  }
-  const c = job.colors || {};
-  const { data } = await renderMermaid(browser, job.src, "png", {
-    viewport: { width: 1200, height: 800, deviceScaleFactor: job.scale || 2 },
-    backgroundColor: "transparent",
-    mermaidConfig: {
-      theme: "base",
-      fontFamily: job.font || "sans-serif",
-      themeVariables: {
-        darkMode: true, background: "transparent", fontFamily: job.font || "sans-serif", fontSize: "15px",
-        primaryColor: c.surface || "#24283b", primaryTextColor: c.fg || "#c0caf5", primaryBorderColor: c.blue || "#7aa2f7",
-        secondaryColor: c.raised || "#2f334d", tertiaryColor: c.bg || "#1a1b26", lineColor: c.dim || "#565f89",
-        textColor: c.fg || "#c0caf5", mainBkg: c.surface || "#24283b", nodeBorder: c.blue || "#7aa2f7",
-        clusterBkg: c.bg || "#1a1b26", clusterBorder: c.dim || "#565f89", edgeLabelBackground: c.bg || "#1a1b26",
-        noteBkgColor: c.raised || "#2f334d", noteTextColor: c.fg || "#c0caf5", noteBorderColor: c.purple || "#bb9af7",
-        actorBkg: c.surface || "#24283b", actorBorder: c.blue || "#7aa2f7", actorTextColor: c.fg || "#c0caf5",
-        signalColor: c.fg || "#c0caf5", signalTextColor: c.fg || "#c0caf5", labelBoxBkgColor: c.surface || "#24283b",
-      },
-    },
-  });
-  const buf = Buffer.from(data);
-  fs.writeFileSync(job.out, buf);
-  const { w, h } = pngSize(buf);
-  const k = job.scale || 2;
-  return { w: Math.round(w / k), h: Math.round(h / k) };
-}
-
 for (const job of jobs) {
   try {
     if (fs.existsSync(job.out) && fs.existsSync(job.out + ".json")) { results.push({ out: job.out, ...JSON.parse(fs.readFileSync(job.out + ".json", "utf8")) }); continue; }
-    const size = job.kind === "math" ? await math(job) : await mermaid(job);
+    const size = await math(job);
     fs.writeFileSync(job.out + ".json", JSON.stringify(size));
     results.push({ out: job.out, ...size });
   } catch (e) {
     results.push({ out: job.out, error: String(e.message || e).split("\n")[0].slice(0, 200) });
   }
 }
-if (browser) await browser.close();
 process.stdout.write(JSON.stringify(results));
