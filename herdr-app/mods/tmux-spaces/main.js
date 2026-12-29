@@ -531,13 +531,13 @@ export default class TmuxSpaces extends View {
     return v_flex()
       .size_full()
       .min_h(0)
-      .bg(surface)
       .text_size(13)
       .when(insetTop > 0, (el) => el.pt(insetTop))
       .child(
         v_flex()
           .flex_1()
           .min_h(0)
+          .bg(surface)
           .border_l(1).border_r(1).border_b(1)
           .border_color(t.border)
           .child(

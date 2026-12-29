@@ -10,8 +10,11 @@ The sort menu switches between priority sections and groups by space.
 
 ## What you see
 
-The pane fills the sidebar block, `size_full()`, `bg(t.chrome)`, `pt(8)`,
-13 px text. Vertically centered 10 px insets keep the top line in from the pane
+The pane fills the sidebar block, `size_full()`, `pt(8)`, 13 px text. Its
+optional `bg` prop selects the surface theme colour (default `chrome`;
+`tmux-new` passes `background`); the background is painted on the inner
+bordered pane so the 8 px top padding above the border stays transparent
+(canvas gap instead of a colour strip). Vertically centered 10 px insets keep the top line in from the pane
 edges:
 
 - **Frame and title.** A 1 px `t.border` frame on the left, right and bottom.

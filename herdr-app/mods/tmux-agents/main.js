@@ -498,12 +498,12 @@ export default class Agents extends View {
       .size_full()
       .min_h(0)
       .pt(8)
-      .bg(surface)
       .text_size(13)
       .child(
         v_flex()
           .flex_1()
           .min_h(0)
+          .bg(surface)
           .border_l(1).border_r(1).border_b(1)
           .border_color(t.border)
           .child(

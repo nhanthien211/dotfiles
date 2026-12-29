@@ -13,9 +13,18 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { spaces, panes, run, theme, openOverlay, settings } from "herdr";
+import { spaces, panes, run, theme, openOverlay, settings, layout, window, checking } from "herdr";
 
 const SLIDE = { duration: 200, easing: "ease-out" };
+
+function find(node, id) {
+  if (node?.id === id) return node;
+  for (const child of node?.children ?? []) {
+    const found = find(child, id);
+    if (found) return found;
+  }
+  return null;
+}
 
 // Same as Herdr's own tab bar (sheet-tabs/tabs): drops a status glyph, keeps a
 // leading bracket or quote.
@@ -89,6 +98,25 @@ export default class TmuxNewBar extends View {
   init(_props, _cx) {
     this.tabWidths = new Map();
     this.drag = null;
+    this.lightsFitted = null;
+  }
+
+  // On macOS with the sidebar hidden or collapsed to its rail, keep the top
+  // bar clear of the native traffic lights by resizing the transparent gap
+  // node in front of the top-bar card (same idea as Huntaway's lightsPadding).
+  fitLights(zoom, cx) {
+    const root = layout();
+    const sidebar = find(root, "sidebar");
+    const w = window();
+    const sb = sidebar && sidebar.hidden !== true ? Number(sidebar.size?.px ?? 0) : 0;
+    const reserve = w?.platform === "macos" && w?.titlebar === "none" && !w?.fullscreen && root?.traffic_lights
+      ? Math.max(0, (Number(root.traffic_lights[0]) + 64) / zoom - sb)
+      : 0;
+    const px = Math.ceil(reserve);
+    if (px === this.lightsFitted) return;
+    this.lightsFitted = px;
+    if (checking()) return;
+    run("layout.resize", { id: "lights-gap", px });
   }
 
   // The strip's geometry in window px while a tab is held: every tab is placed
@@ -302,6 +330,7 @@ export default class TmuxNewBar extends View {
         .size_full()
         .items_center()
         .bg(t.background)
+        .on_size_change((_size, cx) => this.fitLights(zoom, cx))
         .on_window_mouse_move((e, cx) => {
           const d = this.drag;
           if (!d) return;

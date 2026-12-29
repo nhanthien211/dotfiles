@@ -25,13 +25,14 @@ rules are in **Cross-platform is required** below.
 | `worktree-flow` | Form / wizard dialog | centered dialog, `720 × 560` |
 | `theme-editor` | Form dialog: color fields + name/base/preview | centered dialog, `720 × 560` |
 | `tmux-prefix` | Which-key panel, one telescope pane | half-width popup, `frame: "none"`, centered, 100 px above the bottom |
-| `provider-usage` | Top-bar strip + detail card | strip lives in the top bar; card is a popup, `340` wide, height `150–560` |
+| `provider-usage` | Usage pane in the sidebar + detail card | pane fills its sidebar block (`bg` prop, default `chrome`); card is a popup, `340` wide, height `150–560` |
 | `tmux-bar` | Top bar: tabs | full width, height comes from the layout |
-| `tmux-new-bar` | Work-column top bar: tabs for `tmux-new` | left-aligned, animated accent selection; height comes from the layout |
-| `chat-switch` | Work-column top bar: timeline/CLI switch | tmux-new right block; self-sizes to 0 when no supported agent |
-| `tmux-spaces` | Spaces sidebar, above `tmux-agents` | full width, height comes from the layout |
-| `tmux-agents` | Agents sidebar, between spaces and commands | full width, height comes from the layout |
-| `tmux-commands` | Commands sidebar, fixed at the bottom | full width, height comes from the layout |
+| `tmux-new-brand` | Traffic-light/brand row for `tmux-new` | top of the sidebar: Herdr logo + name, sidebar toggle; height comes from the layout |
+| `tmux-new-bar` | Top-bar card: tabs for `tmux-new` | compact left-aligned, animated accent selection; resizes `lights-gap` when the sidebar hides/collapses |
+| `chat-switch` | Top-bar card: Timeline ↔ CLI switch | tmux-new right block; self-sizes to 0 when no supported agent |
+| `tmux-spaces` | Spaces sidebar, above `tmux-agents` | full width; optional `insetTop` and `bg` props |
+| `tmux-agents` | Agents sidebar, between spaces and usage | full width; optional `bg` prop |
+| `tmux-commands` | Run command button/menu | top-bar block in `tmux-new`; optional `alignBottom` |
 
 The pickers are the default. A new list-of-things mod should look like
 `layout-picker` / `theme-picker` first, and like `open-with` when it is a single
@@ -255,6 +256,10 @@ new cards should avoid it unless the action cannot live inline.
 ### Sidebars
 
 - Full height, `bg(t.chrome)`, `size_full()`, `min_h(0)`.
+- The tmux sidebar panes (`tmux-spaces`, `tmux-agents`, `provider-usage`) take
+  an optional `bg` prop (default `chrome`; `tmux-new` passes `background`) and
+  paint it on the inner bordered pane, keeping the top padding above borders
+  transparent so the surrounding canvas/gap shows rather than a colour strip.
 - Small dim heading (around 11.5 px) is allowed when it names the list.
 - Rows are the content; no footer hints, chips or activity bar. `tmux-agents`
   deliberately has none.

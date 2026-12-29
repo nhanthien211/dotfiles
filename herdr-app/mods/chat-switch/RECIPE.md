@@ -1,7 +1,7 @@
 # chat-switch
 
-A standalone Timeline ↔ CLI segmented switch for the `tmux-new` layout's work
-top bar. It replaces the standalone switch part that used to live in
+A standalone Timeline ↔ CLI segmented switch for the `tmux-new` layout's
+work-column top-bar card (between the tabs and the right edge). It replaces the standalone switch part that used to live in
 `threads-header`; `threads-header` itself is unchanged for the Threads layout.
 
 - Two cells: the left bubble shows `timeline` (`agent-chat`), the right
@@ -20,7 +20,8 @@ top bar. It replaces the standalone switch part that used to live in
   hover; the pill keeps `t.surface` + `t.input` border.
 - The block self-sizes with `layout.resize { id: "chat-switch", px }`: content
   width + 8 px right inset, or 0 when the shown tab has no supported agent, so
-  the run command next to it stays flush right.
+  the run command next to it stays flush right. It sits centered vertically in
+  the 35 px top-bar card.
 - Multiple supported agents in a tab show the small chevron picker overlay
   (`mod: "chat-switch"`, `props: { part: "pick", tab }`).
 

@@ -170,13 +170,15 @@ Details, local changes and the upstream fork note are in
 `herdr-app/mods/agent-chat/RECIPE.md`. `link.sh` links it automatically (data
 lives under `~/.config/herdr-app/data/agent-chat/`).
 
-The **Chat ↔ CLI switch** is the segmented control in the Threads header
-from `herdr-app/mods/threads-header/` (also linked by `link.sh`): the chat
-bubble shows the selected conversation view and the terminal icon shows the
-tab's CLI; `Ctrl+Shift+K` (`threads-header.chat`) toggles them. It uses the
-Threads layout's `view` stack with blocks `timeline` (`agent-chat`) and `chat`
-(`terminal-chat`); standalone chat panes also expose `Show terminal` links.
-The switch stays in the header mod so another layout can reuse it later.
+The **Chat ↔ CLI switch** has two homes. The Threads layout keeps its
+segmented control in `herdr-app/mods/threads-header/`: the chat bubble shows
+the selected conversation view and the terminal icon shows the tab's CLI;
+`Ctrl+Shift+K` (`threads-header.chat`) toggles them, using the Threads `view`
+stack (`timeline` = `agent-chat`, `chat` = `terminal-chat`). The `tmux-new`
+layout uses the standalone `herdr-app/mods/chat-switch/` mod instead
+(`Ctrl+Shift+K`, `chat-switch.chat`) against its `view` stack (`main` CLI vs
+`timeline` `agent-chat`), sharing the `threads.chat` map. Standalone chat panes
+also expose `Show terminal` links.
 
 ### Agent Chat for Claude Code (`terminal-chat`)
 
@@ -214,17 +216,35 @@ installed.
 
 ### Tmux layout (`tmux` and `tmux-new`)
 
-`layouts/tmux.json` is the original backup layout. `layouts/tmux-new.json`
-clones it with the same tmux sidebar (`tmux-spaces`, `tmux-agents`,
-`provider-usage`) under a blank 35 px window-drag header (the traffic-light
-line). Below it, the sidebar shows the Spaces pane's full own title
-(`tmux-spaces` `insetTop`), while the right work column has its own top bar:
-`tmux-new-bar` puts the tabs compact at the top-left with a sliding accent
-selection, the freed right side holds the existing `tmux-commands` run button
-and the `chat-switch` segmented control (`Ctrl+Shift+K`). The switch uses the
-layout's `view` stack (`main` CLI vs `timeline` `agent-chat`), sharing
-`threads.chat` with the Threads layout. Rerun `link.sh` after pulling to link
-the new layout and mods.
+`layouts/tmux.json` is the original backup layout, unchanged. `layouts/tmux-new.json`
+adapts the tmux sidebar to a Huntaway-like arrangement of separated cards on
+the canvas (`padding: 10`, `gap: 10`):
+
+- **Traffic-light / brand card** (`tmux-new-brand`): top of the left column,
+  35 px tall, leaves room for macOS traffic lights (`traffic_lights: [24, 20]`),
+  shows the Herdr logo + name, and keeps only the sidebar-toggle button on the
+  right. It collapses the sidebar to a 76 px rail on macOS (44 px elsewhere)
+  and restores the previous width.
+- **Tab + run command + chat switch card** (`work-top` row): same top level as
+  the brand card. A leading `lights-gap` spacer is resized by `tmux-new-bar`
+  when the sidebar is collapsed/hidden so the card and tabs stay clear of the
+  traffic lights (Huntaway's `lightsPadding` behavior). Inside the card:
+  `tmux-new-bar` (compact left-aligned tabs with a sliding accent selection),
+  `tmux-commands` (run button/menu), and `chat-switch` (Timeline ↔ CLI,
+  `Ctrl+Shift+K`, `chat-switch.chat`).
+- **Left sidebar**: below the brand card, separated by canvas gaps; holds the
+  tmux `tmux-spaces` (`insetTop: 10` so the full Spaces badge shows naturally),
+  `tmux-agents`, and `provider-usage` panes. Those three mods accept optional
+  `bg` and paint their background on the inner bordered pane, so the top
+  padding used for title badges stays transparent (no color overflow above
+  borders). `tmux-new` passes `bg: "background"`; `tmux` keeps `chrome`.
+- **Right main pane**: below the top-bar card with a 20 px gap so its top
+  border lines up with the `tmux-spaces` top border. The `view` stack holds
+  `main` (the tab's CLI, active by default) and `timeline` (`agent-chat`),
+  which has its own 1 px `accent` border and 8 px radius to frame it like the
+  focused terminal pane.
+
+Rerun `link.sh` after pulling to link the new layout and mods.
 
 ### PlantUML viewer (`plantuml`)
 

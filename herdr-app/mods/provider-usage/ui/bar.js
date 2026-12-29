@@ -197,12 +197,12 @@ export function pane(t, active, data, now, expanded, onToggle, collapsed = false
     .size_full()
     .min_h(0)
     .pt(8)
-    .bg(surface(t))
     .text_size(12.5)
     .child(
       v_flex()
         .flex_1()
         .min_h(0)
+        .bg(surface(t))
         .border_l(1).border_r(1).border_b(1)
         .border_color(t.border)
         .child(

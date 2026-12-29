@@ -64,9 +64,12 @@ plan tag) and spacer, swaps the right group for the down chevron, and adds one
   (e.g. `Local 7d: 12.3M in · …` from OpenCode stats).
 
 Rows are separated by a 1 px `t.border` top border on every row after the
-first. The root is `bg(t.chrome)`, `pt(8)`, with the standard telescope border
+first. The root is `pt(8)`, with the standard telescope border
 (left/right/bottom) and an inline refresh button (`refresh.svg`, 18×16) on the
-top border at the right when not collapsed.
+top border at the right when not collapsed. The optional `bg` prop picks the
+surface colour (default `chrome`; `tmux-new` passes `background`), painted on
+the inner bordered pane so the 8 px top padding above the border stays
+transparent.
 
 ## How it behaves
 
