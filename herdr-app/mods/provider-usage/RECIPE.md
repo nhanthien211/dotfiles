@@ -67,9 +67,12 @@ Rows are separated by a 1 px `t.border` top border on every row after the
 first. The root is `pt(8)`, with the standard telescope border
 (left/right/bottom) and an inline refresh button (`refresh.svg`, 18×16) on the
 top border at the right when not collapsed. The optional `bg` prop picks the
-surface colour (default `chrome`; `tmux-new` passes `background`), painted on
-the inner bordered pane so the 8 px top padding above the border stays
-transparent.
+surface colour (default `chrome`; `ADE` passes `background`), painted on
+the inner pane so the 8 px top padding above the border stays transparent.
+Optional `radius` (ADE passes `8`) rounds the pane: the square frame is
+replaced by a rounded border in an absolute layer behind the content and the
+inline top-border segments are suppressed; the refresh button already carries
+a surface background so it masks the continuous border behind it.
 
 ## How it behaves
 

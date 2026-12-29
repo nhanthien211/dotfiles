@@ -12,9 +12,13 @@ The sort menu switches between priority sections and groups by space.
 
 The pane fills the sidebar block, `size_full()`, `pt(8)`, 13 px text. Its
 optional `bg` prop selects the surface theme colour (default `chrome`;
-`tmux-new` passes `background`); the background is painted on the inner
-bordered pane so the 8 px top padding above the border stays transparent
-(canvas gap instead of a colour strip). Vertically centered 10 px insets keep the top line in from the pane
+`ADE` passes `background`); the background is painted on the inner pane
+so the 8 px top padding above the border stays transparent (canvas gap instead
+of a colour strip). Optional `radius` (ADE passes `8`) rounds the pane:
+the square frame is replaced by a rounded border in an absolute layer behind
+the content, top-border segments are suppressed, and the sort control gets a
+surface background to mask the continuous top border behind it. Border behind
+content avoids the rounded border crossing the Agents badge in other themes. Vertically centered 10 px insets keep the top line in from the pane
 edges:
 
 - **Frame and title.** A 1 px `t.border` frame on the left, right and bottom.
@@ -129,7 +133,7 @@ edges:
 ## Built from
 
 - `mods/tmux-agents/mod.json`: `place: "none"`, `title: "Agents"`, cloned
-  from the shipped `agents` mod 0.1.18. It is placed in `layouts/tmux.json` as
+  from the shipped `agents` mod 0.1.18. It is placed as
   the `agents` block between the spaces and usage sidebar blocks; its height
   comes from the layout.
 - `mods/tmux-agents/main.js`:

@@ -58,9 +58,10 @@ What the scan lists in `~/FIFA/Application`, in folder order:
 
 ### Bar button
 
-An outlined split control, 24 px high, rounded 8, with a 1 px `input`
+An outlined split control, 24 px high, rounded 6, with a 1 px `input`
 border. It sits after the tabs, centred in the bar's height, with 8 px of
-right inset inside its block.
+right inset inside its block unless `props().noInset` is true (`ADE`'s
+`actions` card passes `noInset: true`).
 
 - **Run half**: a filled play triangle, 14 px, in `done`; then the name of
   the command run last in this repository, 12 px medium `foreground`, cut at
@@ -68,9 +69,9 @@ right inset inside its block.
   triangle alone.
 - **Rule**: 1 px `input`, the height of the halves.
 - **Chevron half**: 23 px wide, a 16 px chevron in `dim`.
-- **Hover** fills that half alone with `hover`, and the chevron turns
-  `foreground`. While the menu is open the chevron half keeps the `selected`
-  fill.
+- **Hover** fades a `hover` overlay on that half in 110ms (opacity
+  transition, driven by `view.hot`), and the chevron turns `foreground`.
+  While the menu is open the chevron half keeps the `selected` fill.
 - **Running**: when the last command's tab is open, a 6 px `working` dot
   sits 5 px before the triangle.
 - **Tooltips**: `Run yarn run lint` on the run half (or `Show lint` while it
@@ -231,7 +232,7 @@ is the app's, so the mod draws no telescope badge on it.
   - `tmux-commands.opened` and `tmux-commands.closed`: ms timestamps; the
     menu is open while `opened > closed` (keeps the chevron half filled and
     guards the click that dismissed the menu).
-- Layout, in `layouts/tmux.json`, as the last child of the `topbar` row:
+- Layout, in the legacy tmux layout, as the last child of the `topbar` row:
   `{ "id": "commands", "type": "block", "size": { "px": 84 },
   "window_drag": true, "content": { "mod": "tmux-commands" } }`.
 - Key binding: `keys.json` is unchanged. The tmux prefix's `c` (in its Tools
@@ -291,7 +292,9 @@ and native separators only for a local Windows read or run.
   call when unchanged, and call `layout.resize { id: props().block ??
   "commands", px }`. With nothing to run it is set to 0 and the control is
   not drawn; when commands appear the measuring element reports its natural
-  width and the block grows again.
+  width and the block grows again. `props().noInset` removes the control's
+  trailing 8px inset so a surrounding card can hug it; `props().alignBottom`
+  aligns the block to the bottom of its row if a layout needs it.
 - **SVGs take no hover style.** Track which half is hovered on the view
   (`view.hot`) to switch the chevron between `dim` and `foreground`; half
   backgrounds and row/heading hovers can use `.hover`.
@@ -318,7 +321,7 @@ and native separators only for a local Windows read or run.
   it should point only at repositories that are trusted.
 - **`herdr-app check` runs `init`.** Guard the scan, the timer, the watch and
   focus calls with `checking()`.
-- **The tmux layout's `win98` light theme** pairs `foreground` black with a
+- **The `win98` light theme** pairs `foreground` black with a
   black `background`; the button then reads the same as `tmux-bar`'s inactive
   tabs. Other light themes (catppuccin-latte) render the button correctly;
   that is a layout/theme pairing issue, not a mod color literal.

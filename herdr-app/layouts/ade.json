@@ -1,10 +1,11 @@
 {
   "id": "root",
+  "title": "ADE",
   "type": "row",
   "titlebar": "none",
   "traffic_lights": [
     24,
-    20
+    18
   ],
   "theme": {
     "light": "win98",
@@ -16,7 +17,7 @@
     4,
     6
   ],
-  "preview": "mods/tmux-new-bar/preview.png",
+  "preview": "mods/ade-bar/preview.png",
   "children": [
     {
       "id": "sidebar",
@@ -34,12 +35,12 @@
           "id": "brand",
           "type": "block",
           "size": {
-            "px": 35
+            "px": 30
           },
           "window_drag": true,
           "background": "background",
           "content": {
-            "mod": "tmux-new-brand"
+            "mod": "ade-brand"
           },
           "border": {
             "width": 1,
@@ -67,7 +68,8 @@
                 "mod": "tmux-spaces",
                 "props": {
                   "bg": "background",
-                  "insetTop": 10
+                  "insetTop": 10,
+                  "radius": 8
                 }
               }
             },
@@ -77,7 +79,8 @@
               "content": {
                 "mod": "tmux-agents",
                 "props": {
-                  "bg": "background"
+                  "bg": "background",
+                  "radius": 8
                 }
               }
             },
@@ -92,7 +95,8 @@
               "content": {
                 "mod": "provider-usage",
                 "props": {
-                  "bg": "background"
+                  "bg": "background",
+                  "radius": 8
                 }
               }
             }
@@ -113,7 +117,7 @@
           "id": "work-top",
           "type": "row",
           "size": {
-            "px": 35
+            "px": 30
           },
           "gap": 0,
           "window_drag": true,
@@ -128,21 +132,27 @@
               "children": []
             },
             {
-              "id": "topbar",
+              "id": "tabs",
+              "type": "block",
+              "content": {
+                "mod": "ade-bar"
+              },
+              "size": {
+                "weight": 1
+              },
+              "window_drag": true
+            },
+            {
+              "id": "actions",
               "type": "row",
+              "size": {
+                "px": 180
+              },
               "window_drag": true,
-              "background": "background",
+              "background": "surface",
+              "radius": 8,
+              "resizable": false,
               "children": [
-                {
-                  "id": "tabs",
-                  "type": "block",
-                  "size": {
-                    "weight": 1
-                  },
-                  "content": {
-                    "mod": "tmux-new-bar"
-                  }
-                },
                 {
                   "id": "commands",
                   "type": "block",
@@ -151,7 +161,10 @@
                   },
                   "window_drag": true,
                   "content": {
-                    "mod": "tmux-commands"
+                    "mod": "tmux-commands",
+                    "props": {
+                      "noInset": true
+                    }
                   }
                 },
                 {
@@ -164,24 +177,12 @@
                   "content": {
                     "mod": "chat-switch",
                     "props": {
-                      "block": "chat-switch"
+                      "block": "chat-switch",
+                      "noInset": true
                     }
                   }
                 }
-              ],
-              "resizable": false,
-              "border": {
-                "width": 1,
-                "color": "border"
-              },
-              "radius": 8,
-              "padding": [
-                0,
-                8
-              ],
-              "size": {
-                "weight": 1
-              }
+              ]
             }
           ]
         },

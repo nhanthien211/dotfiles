@@ -174,7 +174,7 @@ The **Chat ↔ CLI switch** has two homes. The Threads layout keeps its
 segmented control in `herdr-app/mods/threads-header/`: the chat bubble shows
 the selected conversation view and the terminal icon shows the tab's CLI;
 `Ctrl+Shift+K` (`threads-header.chat`) toggles them, using the Threads `view`
-stack (`timeline` = `agent-chat`, `chat` = `terminal-chat`). The `tmux-new`
+stack (`timeline` = `agent-chat`, `chat` = `terminal-chat`). The `ADE`
 layout uses the standalone `herdr-app/mods/chat-switch/` mod instead
 (`Ctrl+Shift+K`, `chat-switch.chat`) against its `view` stack (`main` CLI vs
 `timeline` `agent-chat`), sharing the `threads.chat` map. Standalone chat panes
@@ -214,37 +214,42 @@ installed.
 - Run `herdr-app/install-terminal-chat.sh` alone to reinstall; bump `commit` in
   that script to update, then rerun `link.sh`.
 
-### Tmux layout (`tmux` and `tmux-new`)
+### ADE layout (`ade`)
 
-`layouts/tmux.json` is the original backup layout, unchanged. `layouts/tmux-new.json`
-adapts the tmux sidebar to a Huntaway-like arrangement of separated cards on
-the canvas (`padding: 10`, `gap: 10`):
+`layouts/ade.json` is the ADE layout: a Huntaway-like arrangement of separated
+cards on the canvas (`padding: 10`, `gap: 10`, root title `ADE`,
+`traffic_lights: [24, 18]`), built from the tmux sidebar panes and top-bar
+controls. The old `tmux` layout was removed.
 
-- **Traffic-light / brand card** (`tmux-new-brand`): top of the left column,
-  35 px tall, leaves room for macOS traffic lights (`traffic_lights: [24, 20]`),
-  shows the Herdr logo + name, and keeps only the sidebar-toggle button on the
-  right. It collapses the sidebar to a 76 px rail on macOS (44 px elsewhere)
-  and restores the previous width.
-- **Tab + run command + chat switch card** (`work-top` row): same top level as
-  the brand card. A leading `lights-gap` spacer is resized by `tmux-new-bar`
-  when the sidebar is collapsed/hidden so the card and tabs stay clear of the
-  traffic lights (Huntaway's `lightsPadding` behavior). Inside the card:
-  `tmux-new-bar` (compact left-aligned tabs with a sliding accent selection),
-  `tmux-commands` (run button/menu), and `chat-switch` (Timeline ↔ CLI,
-  `Ctrl+Shift+K`, `chat-switch.chat`).
-- **Left sidebar**: below the brand card, separated by canvas gaps; holds the
-  tmux `tmux-spaces` (`insetTop: 10` so the full Spaces badge shows naturally),
-  `tmux-agents`, and `provider-usage` panes. Those three mods accept optional
-  `bg` and paint their background on the inner bordered pane, so the top
-  padding used for title badges stays transparent (no color overflow above
-  borders). `tmux-new` passes `bg: "background"`; `tmux` keeps `chrome`.
-- **Right main pane**: below the top-bar card with a 20 px gap so its top
-  border lines up with the `tmux-spaces` top border. The `view` stack holds
-  `main` (the tab's CLI, active by default) and `timeline` (`agent-chat`),
-  which has its own 1 px `accent` border and 8 px radius to frame it like the
-  focused terminal pane.
+- **Traffic-light / brand card** (`ade-brand`): top of the left column, 30 px
+  tall, radius 8, leaves room for macOS traffic lights, shows the Herdr logo +
+  name, and keeps only the sidebar-toggle button on the right. It collapses the
+  sidebar to a 76 px rail on macOS (44 px elsewhere) and restores the previous
+  width.
+- **Header top row** (`work-top`, 30 px): three groups — traffic-light card,
+  tabs card, right actions card.
+  - `ade-bar` is the separate compact tabs card (30 px, radius 8, `t.surface`):
+    left-aligned tabs, no dividers/plus, 4 px gap, sliding active chip
+    (`raised` fill, compact 6 px radius, soft accent border, accent text/icon)
+    with 110 ms hover fades. Its width shrinks to the tab count. A leading
+    `lights-gap` spacer is resized by `ade-bar` when the sidebar is
+    collapsed/hidden so tabs stay clear of traffic lights.
+  - The right `actions` card (radius 8, `t.surface`, width fits content) groups
+    `tmux-commands` (run button/menu, `noInset`) and `chat-switch`
+    (Timeline ↔ CLI, `Ctrl+Shift+K`, `chat-switch.chat`). It collapses to 0
+    when neither is shown.
+- **Left sidebar**: below the brand card, separated by canvas gaps, holding
+  `tmux-spaces` (`insetTop: 10` so the full Spaces badge shows naturally and
+  its top border aligns with the main pane), `tmux-agents`, and
+  `provider-usage`. Those three mods accept optional `bg` and `radius` props;
+  `ADE` passes `bg: "background"`, `radius: 8`, and paints backgrounds/borders
+  on the inner pane so badge overhang padding stays transparent.
+- **Right main pane**: below the header with a 20 px gap so its top border
+  lines up with the `tmux-spaces` top border. The `view` stack holds `main`
+  (CLI, active by default, radius 8) and `timeline` (`agent-chat`, radius 8
+  with a 1 px `accent` border).
 
-Rerun `link.sh` after pulling to link the new layout and mods.
+Rerun `link.sh` after pulling to link the layout and mods.
 
 ### PlantUML viewer (`plantuml`)
 

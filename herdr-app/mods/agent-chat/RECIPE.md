@@ -64,8 +64,9 @@ when updating from it.
   `threads.chat` and the layout's `view` stack with children
   `timeline` (`agent-chat`) and `chat` (`terminal-chat`). Standalone panes
   also have `Show terminal` / `Terminal` links (`toTerminal`) that focus the
-  matching terminal pane. The switch is deliberately in the header mod so
-  another layout can reuse it later; this mod itself does not draw a header.
+  matching terminal pane. The `ADE` layout uses the standalone
+  `chat-switch` mod instead (`chat-switch.chat`) against its `view` stack
+  (`main` CLI vs `timeline`); this mod itself does not draw a header.
 
 ## Files
 

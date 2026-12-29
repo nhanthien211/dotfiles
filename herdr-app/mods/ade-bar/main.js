@@ -1,4 +1,4 @@
-// The tmux-new layout's top-left tab strip. Like tmux-bar, a tab follows its
+// The ADE layout's top-left tab strip. Like tmux-bar, a tab follows its
 // program (the program's icon and name, and an agent's live title while it
 // runs); a name the person set with tab.rename stays. An agent's spinner leads
 // the name, and a blocked or done agent's dot follows it. Unlike tmux-bar, the
@@ -16,6 +16,7 @@ import { h_flex } from "gpui-base";
 import { spaces, panes, run, theme, openOverlay, settings, layout, window, checking } from "herdr";
 
 const SLIDE = { duration: 200, easing: "ease-out" };
+const HOVER = { duration: 110, easing: "ease-out" };
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -95,10 +96,18 @@ function label(tab, lead, spaceName) {
 }
 
 export default class TmuxNewBar extends View {
-  init(_props, _cx) {
+  init(_props, cx) {
     this.tabWidths = new Map();
     this.drag = null;
     this.lightsFitted = null;
+    this.actionsFitted = null;
+    this.hoverId = null;
+    if (!checking()) {
+      cx.timer.every(200, (cx) => {
+        if (window()?.visible === false) return;
+        this.fitActions(cx);
+      });
+    }
   }
 
   // On macOS with the sidebar hidden or collapsed to its rail, keep the top
@@ -119,6 +128,24 @@ export default class TmuxNewBar extends View {
     run("layout.resize", { id: "lights-gap", px });
   }
 
+  // Keep the separate right-side actions card wrapped around its two
+  // self-sizing blocks (run command + chat switch).
+  fitActions(cx) {
+    const root = layout();
+    const actions = find(root, "actions");
+    if (!actions) return;
+    const commands = find(root, "commands");
+    const sw = find(root, "chat-switch");
+    const cpx = Number(commands?.size?.px ?? 0) || 0;
+    const spx = Number(sw?.size?.px ?? 0) || 0;
+    const gap = cpx > 0 && spx > 0 ? Number(actions.gap ?? 0) || 0 : 0;
+    const px = cpx + spx > 0 ? Math.max(0, Math.ceil(cpx + spx + gap)) : 0;
+    if (px === this.actionsFitted) return;
+    this.actionsFitted = px;
+    if (checking()) return;
+    run("layout.resize", { id: "actions", px });
+  }
+
   // The strip's geometry in window px while a tab is held: every tab is placed
   // from the pressed tab's own bounds (the drag anchor) and the widths reported
   // by on_size_change, so the drop target still works once the pointer leaves
@@ -129,7 +156,7 @@ export default class TmuxNewBar extends View {
     const from = tabs.findIndex((tab) => tab.id === d.id);
     if (from < 0) return null;
     const zoom = Number(settings().zoom ?? 1) || 1;
-    const divider = zoom;
+    const divider = 4 * zoom;
     const widths = tabs.map((tab, i) => {
       if (i === from) return d.bounds.width;
       const width = this.tabWidths.get(tab.id);
@@ -193,7 +220,7 @@ export default class TmuxNewBar extends View {
       // follows this bar's theme (accent_foreground on the active accent tab,
       // foreground otherwise). A picture icon keeps its colors and just dims
       // a little on inactive tabs.
-      const ink = c.active ? t.accent_foreground : t.foreground;
+      const ink = c.active ? t.accent : t.dim;
       const icon = program?.icon
         ? program.tint
           ? svg(program.icon).size(13).flex_none().text_color(ink)
@@ -211,15 +238,21 @@ export default class TmuxNewBar extends View {
           : null;
 
       const content = h_flex()
+        .relative()
         .flex_shrink(1)
         .min_w(0)
-        .mx(4)
         .px(6)
         .py(1)
         .gap(6)
         .items_center()
-        .when(c.active, (el) => el.text_color(t.accent_foreground).font_bold())
-        .when(!c.active, (el) => el.text_color(t.foreground).hover((s) => s.bg(t.hover)))
+        .when(c.active, (el) => el.text_color(t.accent).font_medium())
+        .when(!c.active, (el) => el.text_color(this.hoverId === c.id ? t.foreground : t.muted))
+        .on_hover((hovered, cx) => {
+          const next = hovered && !c.active ? c.id : this.hoverId === c.id ? null : this.hoverId;
+          if (next !== this.hoverId) { this.hoverId = next; cx.notify(); }
+        })
+        .when(!c.active, (el) => el.child(div().absolute().top(0).left(0).right(0).bottom(0).rounded(6).bg(t.hover)
+          .opacity(this.hoverId === c.id ? 1 : 0).transition("opacity", HOVER)))
         .when(Boolean(icon), (el) => el.child(icon))
         .when(Boolean(spinner), (el) => el.child(spinner))
         .child(div().min_w(0).max_w(170).truncate().child(name))
@@ -286,25 +319,25 @@ export default class TmuxNewBar extends View {
     });
     const activeIndex = space.tabs.findIndex((c) => c.active);
     let selX = 0;
-    for (let i = 0; i < activeIndex; i++) selX += widths[i] + 1;
+    for (let i = 0; i < activeIndex; i++) selX += widths[i] + 4;
+    const chipW = activeIndex >= 0 ? Math.max(0, widths[activeIndex]) : 0;
     const sel = activeIndex >= 0
       ? div()
-          .id("tmux-new-tab-selection")
+          .id("ade-tab-selection")
           .absolute()
-          .top(6)
-          .bottom(6)
-          .left(selX + 4)
-          .w(Math.max(0, widths[activeIndex] - 8))
-          .bg(t.accent)
+          .top(2)
+          .bottom(2)
+          .left(selX)
+          .w(chipW)
+          .rounded(6)
+          .bg(t.raised)
+          .border_1()
+          .border_color(t.accent + "59")
           .transition("left", SLIDE)
           .transition("width", SLIDE)
       : null;
 
-    const items = [];
-    space.tabs.forEach((c, i) => {
-      if (i) items.push(div().w(1).h(14).flex_none().bg(t.dim));
-      items.push(item(c));
-    });
+    const items = space.tabs.map((c) => item(c));
 
     // While a tab is held, draw a vertical accent line where it would land.
     // The line is positioned by layout geometry rather than inserted as a flex
@@ -329,8 +362,8 @@ export default class TmuxNewBar extends View {
         .id("tmux-bar-root")
         .size_full()
         .items_center()
-        .bg(t.background)
-        .on_size_change((_size, cx) => this.fitLights(zoom, cx))
+        .pr(10)
+        .on_size_change((_size, cx) => { this.fitLights(zoom, cx); this.fitActions(cx); })
         .on_window_mouse_move((e, cx) => {
           const d = this.drag;
           if (!d) return;
@@ -369,7 +402,8 @@ export default class TmuxNewBar extends View {
         // The top bar lives in the right-hand work column now, so the tab group
         // starts at its left edge and leaves the rest for the run command and
         // the chat/CLI switch.
-        .child(h_flex().relative().flex_shrink(1).min_w(0).h_full().items_center()
+        .child(h_flex().relative().flex_shrink(1).min_w(0).h(30).items_center().gap(4)
+          .rounded(8).bg(t.surface)
           .when(Boolean(sel), (el) => el.child(sel))
           .children(items)
           .when(Boolean(marker), (el) => el.child(marker)))

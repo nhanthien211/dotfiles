@@ -11,11 +11,12 @@ sidebar.
 ## What you see
 
 The pane fills the sidebar block (13 px text). Its optional `bg` prop picks a
-theme colour for the pane surface (default `chrome`; `tmux-new` passes
-`background`) and the background is painted on the inner bordered pane, not
-the outer root, so top padding used for the title badge stays transparent. In
-`layouts/tmux.json` the `spaces` block is 480 px tall (`min 120`, `max 600`),
-twice the old height, leaving the other sidebar blocks room below it.
+theme colour for the pane surface (default `chrome`; `ADE` passes
+`background`) and the background is painted on the inner pane, not the outer
+root, so top padding used for the title badge stays transparent. In
+the layout's `spaces` block is 480 px tall (`min 120`, `max 600`),
+twice the old height, leaving the other sidebar blocks room below it; in
+`ADE` it also passes `radius: 8` and `insetTop: 10`.
 
 - **Frame and title.** A 1 px `t.border` frame on the left, right and bottom.
   The top border is a 1 px line split around a 16 px badge (`Spaces`, or `S`
@@ -147,7 +148,7 @@ twice the old height, leaving the other sidebar blocks room below it.
 ## Built from
 
 - `mods/tmux-spaces/mod.json`: `place: "none"`, title `Spaces`. Placed in
-  `layouts/tmux.json` as the `spaces` sidebar block at height `480`.
+  a layout's `spaces` sidebar block at height `480`.
   `tmux-agents` remains a separate block/mod.
 - `mods/tmux-spaces/main.js`:
   - `gpui-kit`: `View`, `div`, `svg`, `image`; `gpui-base`: `v_flex`,
@@ -208,11 +209,17 @@ twice the old height, leaving the other sidebar blocks room below it.
   `space.colors`.
 - **Optional `insetTop` prop** shifts the pane down inside its own block
   (`pt(insetTop)`) so the full title badge is visible without the old tmux-bar
-  upper-half hack. `tmux-new` passes `{ "insetTop": 10, "bg": "background" }`;
-  `tmux` passes neither and keeps the split-badge behavior and `chrome`
-  surface. The root is transparent above the pane border (background lives on
-  the inner bordered `v_flex`), so an inset shows the surrounding canvas/gap
+  upper-half hack. `ADE` passes `{ "insetTop": 10, "bg": "background",
+  "radius": 8 }`; `tmux` passes none and keeps the split-badge behavior and
+  `chrome` surface. The root is transparent above the pane border (background
+  lives on the inner `v_flex`), so an inset shows surrounding canvas/gap
   instead of a strip of pane colour above the border.
+- **Optional `radius` prop** rounds the pane like the layout cards. When > 0
+  the square `border_l/r/b` frame is replaced by a rounded border drawn in a
+  separate absolute layer **behind** the content, and the inline top-border
+  segments are suppressed. Painting the border behind content matters: a
+  `border_1` on the same element draws over child content and crosses the
+  title badge in some themes. No hardcoded theme-dependent colours.
 - **No `preview.png` is committed for this mod yet.**
 
 ## Done when

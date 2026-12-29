@@ -192,6 +192,8 @@ function providerItem(t, id, d, now, open, onToggle, first) {
 export function pane(t, active, data, now, expanded, onToggle, collapsed = false, onRefresh = null, refreshing = false, cooldown = 0) {
   const inset = collapsed ? 0 : 10;
   const slot = onRefresh ? 18 : 0;
+  const radius = Math.max(0, Number(props()?.radius ?? 0) || 0);
+  const rounded = radius > 0;
   const items = active.map((id, i) => providerItem(t, id, data[id], now, expanded.has(id), onToggle, i === 0));
   return v_flex()
     .size_full()
@@ -200,24 +202,29 @@ export function pane(t, active, data, now, expanded, onToggle, collapsed = false
     .text_size(12.5)
     .child(
       v_flex()
+        .relative()
         .flex_1()
         .min_h(0)
         .bg(surface(t))
-        .border_l(1).border_r(1).border_b(1)
+        .when(rounded, (el) => el.rounded(radius))
+        .when(!rounded, (el) => el.border_l(1).border_r(1).border_b(1))
         .border_color(t.border)
+        .when(rounded, (el) => el.child(
+          div().absolute().top(0).left(0).right(0).bottom(0).rounded(radius).border_1().border_color(t.border),
+        ))
         .child(
           h_flex().h(1).flex_none().items_start()
-            .child(div().w(inset + slot).h(1).flex_none().bg(t.border))
-            .child(div().flex_1().h(1).bg(t.border))
+            .child(div().w(inset + slot).h(1).flex_none().when(!rounded, (el) => el.bg(t.border)))
+            .child(div().flex_1().h(1).when(!rounded, (el) => el.bg(t.border)))
             .child(
               div()
                 .h(16).mt(-8).px(6).bg(t.accent)
                 .text_size(11).font_semibold().text_color(t.accent_foreground)
                 .child(collapsed ? "U" : "Usage"),
             )
-            .child(div().flex_1().h(1).bg(t.border))
+            .child(div().flex_1().h(1).when(!rounded, (el) => el.bg(t.border)))
             .when(Boolean(onRefresh), (el) => el.child(refreshButton(t, refreshing, cooldown, onRefresh)))
-            .child(div().w(inset).h(1).flex_none().bg(t.border)),
+            .child(div().w(inset).h(1).flex_none().when(!rounded, (el) => el.bg(t.border))),
         )
         .child(div().h(16).flex_none())
         .child(

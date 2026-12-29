@@ -1,4 +1,4 @@
-// The shared conversation/CLI state for the chat-switch control. The tmux-new
+// The shared conversation/CLI state for the chat-switch control. The ADE
 // layout's view stack has `main` (the tab's CLI) and `timeline` (agent-chat);
 // agent-chat follows `threads.chat` keyed by tab id, the same shared map the
 // Threads layout uses. This module is self-contained (no imports from another

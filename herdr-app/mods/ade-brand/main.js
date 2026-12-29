@@ -1,4 +1,4 @@
-// The traffic-light row at the top of the tmux-new sidebar: leave room for the
+// The traffic-light row at the top of the ADE sidebar: leave room for the
 // macOS window buttons, show the app logo and name, and keep one button on the
 // right that toggles the sidebar (collapsing it to the same rail tmux uses).
 import { View, div, image, svg } from "gpui-kit";
@@ -27,6 +27,10 @@ function toggleSidebar() {
 }
 
 export default class TmuxNewBrand extends View {
+  init(_p, _cx) {
+    this.hovered = false;
+  }
+
   render() {
     const t = theme();
     const collapsed = narrow();
@@ -34,18 +38,23 @@ export default class TmuxNewBrand extends View {
     const mac = w?.platform === "macos" && !w?.fullscreen;
     const button = div()
       .id("sidebar-toggle")
+      .relative()
       .size(26)
       .flex_none()
       .flex()
       .items_center()
       .justify_center()
       .rounded(6)
-      .text_color(t.muted)
-      .hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .text_color(this.hovered ? t.foreground : t.muted)
+      .on_hover((hovered, cx) => {
+        if (hovered !== this.hovered) { this.hovered = hovered; cx.notify(); }
+      })
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click(toggleSidebar)
       .tooltip(collapsed ? "Show sidebar" : "Hide sidebar")
-      .child(svg("mods/tmux-new-brand/icons/sidebar.svg").size(15).flex_none());
+      .child(div().absolute().top(0).left(0).right(0).bottom(0).rounded(6).bg(t.hover)
+        .opacity(this.hovered ? 1 : 0).transition("opacity", { duration: 110, easing: "ease-out" }))
+      .child(svg("mods/ade-brand/icons/sidebar.svg").size(15).flex_none());
     return h_flex()
       .size_full()
       .pl(mac ? (collapsed ? 6 : 76) : collapsed ? 6 : 12)

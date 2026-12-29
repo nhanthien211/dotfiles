@@ -45,6 +45,7 @@ import { MENU_WIDTH, foldedFor, menuHeightFor } from "./menu.js";
 const BLOCK_ID = "commands";
 const MENU_OPENED = "tmux-commands.opened";
 const MENU_CLOSED = "tmux-commands.closed";
+const HOVER = { duration: 110, easing: "ease-out" };
 
 function currentKey() {
   const { cwd, on } = where();
@@ -350,16 +351,16 @@ export function renderBar(view, cx) {
 
   const runHalf = h_flex()
     .id("tmux-cmd-run")
+    .relative()
     .h(22)
     .flex_none()
     .items_center()
-    .rounded_l(7)
+    .rounded_l(6)
     .cursor_pointer()
     .role("button")
     .accessibility_label(runTip)
     .when(Boolean(label), (el) => el.pl(5).pr(7).gap(4))
     .when(!label, (el) => el.w(24).justify_center())
-    .hover((style) => style.bg(t.hover))
     .on_hover((hovered, cx) => setHot(view, "run", hovered, cx))
     .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
     .on_click((_e, cx) => {
@@ -367,6 +368,8 @@ export function renderBar(view, cx) {
       clickRun(view, cx);
     })
     .tooltip(runTip)
+    .child(div().absolute().top(0).left(0).right(0).bottom(0).rounded_l(6).bg(t.hover)
+      .opacity(view.hot === "run" ? 1 : 0).transition("opacity", HOVER))
     .when(Boolean(lastRunning), (el) =>
       el.child(div().w(6).h(6).rounded(3).flex_none().bg(t.working).mr(1)),
     )
@@ -385,17 +388,17 @@ export function renderBar(view, cx) {
 
   const chevronHalf = h_flex()
     .id("tmux-cmd-more")
+    .relative()
     .w(23)
     .h(22)
     .flex_none()
     .items_center()
     .justify_center()
-    .rounded_r(7)
+    .rounded_r(6)
     .cursor_pointer()
     .role("button")
     .accessibility_label(`Commands in ${repo.name}`)
     .when(open, (el) => el.bg(t.selected))
-    .hover((style) => style.bg(open ? t.selected : t.hover))
     .on_hover((hovered, cx) => setHot(view, "more", hovered, cx))
     .on_mouse_down("left", (e, cx) => {
       cx.stop_propagation();
@@ -414,6 +417,8 @@ export function renderBar(view, cx) {
       openMenu(view, bounds);
     })
     .tooltip(`Commands in ${repo.name}`)
+    .child(div().absolute().top(0).left(0).right(0).bottom(0).rounded_r(6).bg(t.hover)
+      .opacity(!open && view.hot === "more" ? 1 : 0).transition("opacity", HOVER))
     .child(
       svg("mods/tmux-commands/icons/chevron-down.svg")
         .size(16)
@@ -426,7 +431,7 @@ export function renderBar(view, cx) {
     .h(24)
     .flex_none()
     .items_center()
-    .rounded(8)
+    .rounded(6)
     .border_1()
     .border_color(t.input)
     .child(runHalf)
@@ -440,7 +445,7 @@ export function renderBar(view, cx) {
       .h_full()
       .items_center()
       .when(bottom, (el) => el.items_end())
-      .pr(8)
+      .when(!props()?.noInset, (el) => el.pr(8))
       .on_size_change((size) => fitWidth(view, size.width))
       .child(control),
   );
