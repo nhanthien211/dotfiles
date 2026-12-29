@@ -203,6 +203,10 @@ twice the old height, leaving the other sidebar blocks room below it.
 - **No hardcoded colors.** Everything uses `theme()` tokens plus the
   `blocked + "26"` alpha suffix; avatar colors come from shared
   `space.colors`.
+- **Optional `insetTop` prop** shifts the pane down inside its own block
+  (`pt(insetTop)`) so the full title badge is visible without the old tmux-bar
+  upper-half hack. `tmux-new` passes `{ "insetTop": 10 }`; `tmux` passes none
+  and keeps the split-badge behavior.
 - **No `preview.png` is committed for this mod yet.**
 
 ## Done when

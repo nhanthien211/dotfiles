@@ -87,6 +87,9 @@
     "ctrl-shift-k": "threads-header.chat",
     "f11": "threads-header.expand"
   },
+  "layout:tmux-new": {
+    "ctrl-shift-k": "chat-switch.chat"
+  },
   "terminal": {
     "cmd-f": "terminal.search",
     "cmd-a": "terminal.select_all",

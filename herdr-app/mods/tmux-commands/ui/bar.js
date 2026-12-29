@@ -320,7 +320,9 @@ export function renderBar(view, cx) {
   const has =
     Boolean(repo) && st.status !== "error" && modules.some((m) => m.commands.length > 0);
 
-  const root = h_flex().id("tmux-cmd-bar").size_full().min_h(0).items_center().justify_end();
+  const bottom = Boolean(props()?.alignBottom);
+  const root = h_flex().id("tmux-cmd-bar").size_full().min_h(0).items_center().justify_end()
+    .when(bottom, (el) => el.items_end());
 
   if (!has) {
     // Nothing to run: size the block to 0 so the bar holds only the tabs. The
@@ -437,6 +439,7 @@ export function renderBar(view, cx) {
       .flex_none()
       .h_full()
       .items_center()
+      .when(bottom, (el) => el.items_end())
       .pr(8)
       .on_size_change((size) => fitWidth(view, size.width))
       .child(control),

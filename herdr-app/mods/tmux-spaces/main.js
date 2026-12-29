@@ -8,7 +8,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, checking, exec, panes, agents, run, theme, shared, setShared, layout, openOverlay, window } from "herdr";
+import { spaces, checking, exec, panes, agents, run, theme, shared, setShared, layout, openOverlay, window, props } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -523,11 +523,17 @@ export default class TmuxSpaces extends View {
 
     // The same telescope pane as the agents list; no right-hand control.
     const inset = collapsed ? 0 : 10;
+    // tmux-new's sidebar starts at the top of the window and shows this pane's
+    // title in full, so it shifts the pane down inside its block instead of
+    // relying on the old top-bar badge split. Defaults to 0 for tmux.
+    const insetTop = Math.max(0, Number(props()?.insetTop ?? 0) || 0);
+    const surface = props()?.bg && t[props().bg] ? t[props().bg] : t.chrome;
     return v_flex()
       .size_full()
       .min_h(0)
-      .bg(t.chrome)
+      .bg(surface)
       .text_size(13)
+      .when(insetTop > 0, (el) => el.pt(insetTop))
       .child(
         v_flex()
           .flex_1()

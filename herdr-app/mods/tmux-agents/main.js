@@ -493,11 +493,12 @@ export default class Agents extends View {
     // They sit in from the pane edge so the text lines up with the list's content
     // column, and the sort mark with the status marks.
     const inset = collapsed ? 0 : 10;
+    const surface = props()?.bg && t[props().bg] ? t[props().bg] : t.chrome;
     return v_flex()
       .size_full()
       .min_h(0)
       .pt(8)
-      .bg(t.chrome)
+      .bg(surface)
       .text_size(13)
       .child(
         v_flex()

@@ -27,6 +27,8 @@ rules are in **Cross-platform is required** below.
 | `tmux-prefix` | Which-key panel, one telescope pane | half-width popup, `frame: "none"`, centered, 100 px above the bottom |
 | `provider-usage` | Top-bar strip + detail card | strip lives in the top bar; card is a popup, `340` wide, height `150–560` |
 | `tmux-bar` | Top bar: tabs | full width, height comes from the layout |
+| `tmux-new-bar` | Work-column top bar: tabs for `tmux-new` | left-aligned, animated accent selection; height comes from the layout |
+| `chat-switch` | Work-column top bar: timeline/CLI switch | tmux-new right block; self-sizes to 0 when no supported agent |
 | `tmux-spaces` | Spaces sidebar, above `tmux-agents` | full width, height comes from the layout |
 | `tmux-agents` | Agents sidebar, between spaces and commands | full width, height comes from the layout |
 | `tmux-commands` | Commands sidebar, fixed at the bottom | full width, height comes from the layout |

@@ -212,6 +212,20 @@ installed.
 - Run `herdr-app/install-terminal-chat.sh` alone to reinstall; bump `commit` in
   that script to update, then rerun `link.sh`.
 
+### Tmux layout (`tmux` and `tmux-new`)
+
+`layouts/tmux.json` is the original backup layout. `layouts/tmux-new.json`
+clones it with the same tmux sidebar (`tmux-spaces`, `tmux-agents`,
+`provider-usage`) under a blank 35 px window-drag header (the traffic-light
+line). Below it, the sidebar shows the Spaces pane's full own title
+(`tmux-spaces` `insetTop`), while the right work column has its own top bar:
+`tmux-new-bar` puts the tabs compact at the top-left with a sliding accent
+selection, the freed right side holds the existing `tmux-commands` run button
+and the `chat-switch` segmented control (`Ctrl+Shift+K`). The switch uses the
+layout's `view` stack (`main` CLI vs `timeline` `agent-chat`), sharing
+`threads.chat` with the Threads layout. Rerun `link.sh` after pulling to link
+the new layout and mods.
+
 ### PlantUML viewer (`plantuml`)
 
 The separate `herdr-app/mods/plantuml/` mod opens `.puml` files as a rendered

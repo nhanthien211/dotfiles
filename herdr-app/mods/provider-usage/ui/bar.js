@@ -6,7 +6,7 @@
 
 import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { settings } from "herdr";
+import { settings, props } from "herdr";
 import { MOD } from "../lib/mod.js";
 import { NAMES, colorFor, elapsedPart, left, live } from "../lib/format.js";
 import { detail } from "./card.js";
@@ -89,6 +89,10 @@ function chevron(t, open) {
     .child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(9).flex_none().text_color(t.dim));
 }
 
+function surface(t) {
+  return props()?.bg && t[props().bg] ? t[props().bg] : t.chrome;
+}
+
 function refreshButton(t, refreshing, cooldown, onRefresh) {
   const can = !refreshing && cooldown <= 0;
   const icon = svg(`mods/provider-usage/icons/refresh.svg`)
@@ -103,7 +107,7 @@ function refreshButton(t, refreshing, cooldown, onRefresh) {
     .h(16)
     .mt(-8)
     .flex_none()
-    .bg(t.chrome)
+    .bg(surface(t))
     .flex()
     .items_center()
     .justify_center()
@@ -193,7 +197,7 @@ export function pane(t, active, data, now, expanded, onToggle, collapsed = false
     .size_full()
     .min_h(0)
     .pt(8)
-    .bg(t.chrome)
+    .bg(surface(t))
     .text_size(12.5)
     .child(
       v_flex()

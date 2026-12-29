@@ -1,0 +1,207 @@
+{
+  "id": "root",
+  "type": "row",
+  "titlebar": "none",
+  "traffic_lights": [
+    14,
+    10
+  ],
+  "theme": {
+    "light": "win98",
+    "dark": "atom-one-dark"
+  },
+  "background": "canvas",
+  "gap": 4,
+  "terminal_padding": [
+    4,
+    6
+  ],
+  "preview": "mods/tmux-new-bar/preview.png",
+  "children": [
+    {
+      "id": "sidebar",
+      "type": "column",
+      "size": {
+        "px": 247
+      },
+      "min": 44,
+      "max": 480,
+      "hidden": false,
+      "background": "background",
+      "resizable": false,
+      "gap": 0,
+      "children": [
+        {
+          "id": "brand",
+          "type": "block",
+          "size": {
+            "px": 35
+          },
+          "window_drag": true,
+          "background": "background",
+          "content": {
+            "mod": "tmux-new-brand"
+          }
+        },
+        {
+          "id": "sidebar-body",
+          "type": "column",
+          "size": {
+            "weight": 1
+          },
+          "background": "background",
+          "gap": 12,
+          "children": [
+            {
+              "id": "spaces",
+              "type": "block",
+              "size": {
+                "px": 480
+              },
+              "min": 120,
+              "max": 600,
+              "content": {
+                "mod": "tmux-spaces",
+                "props": {
+                  "bg": "background",
+                  "insetTop": 10
+                }
+              }
+            },
+            {
+              "id": "agents",
+              "type": "block",
+              "content": {
+                "mod": "tmux-agents",
+                "props": {
+                  "bg": "background"
+                }
+              }
+            },
+            {
+              "id": "provider-usage",
+              "type": "block",
+              "size": {
+                "px": 240
+              },
+              "min": 120,
+              "max": 600,
+              "content": {
+                "mod": "provider-usage",
+                "props": {
+                  "bg": "background"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "work",
+      "type": "column",
+      "size": {
+        "weight": 1
+      },
+      "resizable": false,
+      "gap": 10,
+      "children": [
+        {
+          "id": "topbar",
+          "type": "row",
+          "size": {
+            "px": 35
+          },
+          "window_drag": true,
+          "background": "background",
+          "children": [
+            {
+              "id": "tabs",
+              "type": "block",
+              "size": {
+                "weight": 1
+              },
+              "content": {
+                "mod": "tmux-new-bar"
+              }
+            },
+            {
+              "id": "commands",
+              "type": "block",
+              "size": {
+                "px": 84
+              },
+              "window_drag": true,
+              "content": {
+                "mod": "tmux-commands"
+              }
+            },
+            {
+              "id": "chat-switch",
+              "type": "block",
+              "size": {
+                "px": 96
+              },
+              "window_drag": true,
+              "content": {
+                "mod": "chat-switch",
+                "props": {
+                  "block": "chat-switch"
+                }
+              }
+            }
+          ],
+          "resizable": false
+        },
+        {
+          "id": "view",
+          "type": "stack",
+          "active": "main",
+          "children": [
+            {
+              "id": "main",
+              "type": "block",
+              "content": {
+                "tab": "active",
+                "pane": {
+                  "gap": 4,
+                  "radius": 0,
+                  "lone": true,
+                  "background": "background",
+                  "border": {
+                    "width": 1,
+                    "color": "border"
+                  },
+                  "focus": {
+                    "width": 1,
+                    "color": "accent"
+                  }
+                }
+              }
+            },
+            {
+              "id": "timeline",
+              "type": "block",
+              "background": "background",
+              "border": {
+                "width": 1,
+                "color": "accent"
+              },
+              "content": {
+                "mod": "agent-chat",
+                "props": {
+                  "follow": "threads.chat",
+                  "stack": "view",
+                  "child": "timeline",
+                  "back": "main"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "background": "background"
+    }
+  ],
+  "resizable": false
+}
