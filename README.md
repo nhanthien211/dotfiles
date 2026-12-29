@@ -152,34 +152,42 @@ on PATH, so a new machine restores it with the same command.
 - After pulling changes to the mod, run `link.sh` again to refresh the copy;
   its `.cache/` and `render/node_modules/` are kept.
 
-### Agent chat (`chat`)
+### Agent chat (`agent-chat`)
 
-`herdr-app/mods/chat/` is a native chat pane for the CLIs you already use:
-**OpenCode, Pi, omp, Claude Code and Codex** (whichever are installed and
-signed in). Open it from the command palette with **New chat**; pick the
-agent and folder and it opens in a new tab. The chat runs the CLI through a
-small local host started with `hc run --bg`, streams thinking/tool calls/
-markdown, syntax-highlighted dark code cards and light white-background
-PlantUML diagrams (dark header, simple monochrome diagram, source switch and
-PNG export), and supports approvals, questions, searchable model/variant/mode pickers,
-`/` commands, `@` files, attachments, stop/steer/follow-up and `hc send`/
-`hc read`. It talks only to each CLI's own stdio protocol with your existing
-login; it makes no provider API calls of its own. Needs Node 20+ on PATH;
-PlantUML diagrams use a local `plantuml` CLI or `plantuml.jar` under
-`~/.config/herdr-app/data/chat/render/` (or `data/plantuml/plantuml.jar`).
-Details and later phases are in `herdr-app/mods/chat/RECIPE.md`; `link.sh`
-links the mod automatically.
+`herdr-app/mods/agent-chat/` is our fork of the
+[Timeline Terminal Chat](https://github.com/Hon-Lu/herdr-threads/tree/main/threads/mods/timeline-terminal-chat)
+mod (Apache-2.0) from Hon-Lu/herdr-threads. It reads an existing **OpenCode**
+or **Claude Code** terminal session as a centred timeline — user prompts,
+Markdown replies, thinking, tool calls, files, approvals, questions and plans
+— and types composer messages back into the same terminal, keeping the CLI's
+login, skills, sessions and folder. It supports PlantUML diagrams
+(side-by-side source/preview, resizable split, PNG export and light/dark
+toggle), `herdr-md` preview for fenced Markdown blocks, `@` file chips, URL
+tokens, OpenCode live streaming from its SQLite store, and a context-only
+usage popup.
+
+Details, local changes and the upstream fork note are in
+`herdr-app/mods/agent-chat/RECIPE.md`. `link.sh` links it automatically (data
+lives under `~/.config/herdr-app/data/agent-chat/`).
+
+The **Chat ↔ CLI switch** is the segmented control in the Threads header
+from `herdr-app/mods/threads-header/` (also linked by `link.sh`): the chat
+bubble shows the selected conversation view and the terminal icon shows the
+tab's CLI; `Ctrl+Shift+K` (`threads-header.chat`) toggles them. It uses the
+Threads layout's `view` stack with blocks `timeline` (`agent-chat`) and `chat`
+(`terminal-chat`); standalone chat panes also expose `Show terminal` links.
+The switch stays in the header mod so another layout can reuse it later.
 
 ### Agent Chat for Claude Code (`terminal-chat`)
 
-This is a **separate mod** from our `chat` mod above: it lives at
-`~/.config/herdr-app/mods/terminal-chat` (installed by
-`herdr-app/install-terminal-chat.sh` from Hon-Lu/herdr-threads at pinned
-commit `b94585c`), uses `~/.config/herdr-app/data/terminal-chat`, and has its
-own palette entry **Open Agent Chat**. Our chat mod is still **New chat** and
-`mods/chat`; the two do not share files or commands. Like Huntaway, it is not
-vendored in the repo; `link.sh` runs the installer automatically and skips it
-when the pinned commit is already installed.
+This is a **separate mod** from our `agent-chat` fork above and from our
+former `chat` mod: it lives at `~/.config/herdr-app/mods/terminal-chat`
+(installed by `herdr-app/install-terminal-chat.sh` from Hon-Lu/herdr-threads
+at pinned commit `b94585c`), uses `~/.config/herdr-app/data/terminal-chat`,
+and has its own palette entry **Open Agent Chat**. The two do not share files
+or commands. Like Huntaway, it is not vendored in the repo; `link.sh` runs
+the installer automatically and skips it when the pinned commit is already
+installed.
 
 - Start or focus a terminal running **Claude Code** in the current tab, then
   open the command palette and choose **Open Agent Chat**. With one Claude
@@ -189,8 +197,8 @@ when the pinned commit is already installed.
   the Claude agent keeps running in its terminal.
 - It reads Claude Code's session log and screen and types into its terminal,
   so the conversation and the terminal stay in sync. Only local Claude Code is
-  supported today (not SSH tabs, Codex, OpenCode or Pi). Use our `chat` mod's
-  **New chat** for those CLIs.
+  supported today (not SSH tabs, Codex, OpenCode or Pi). Use our `agent-chat`
+  mod for OpenCode and Claude Code.
 - In the composer, `/` lists Claude Code commands and skills, `@` mentions
   files, and the chips switch model, effort and permission mode. Messages,
   tool calls and sub-agent reports are shown in the chat; text files can be

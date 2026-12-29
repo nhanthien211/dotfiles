@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs the Agent Chat (terminal-chat) mod from Hon-Lu/herdr-threads at a
 # pinned commit into the Herdr app home. It is a separate mod from this
-# repo's own `chat` mod: it lives at mods/terminal-chat, uses
+# repo's `agent-chat` fork: it lives at mods/terminal-chat, uses
 # data/terminal-chat, and opens from the palette as "Open Agent Chat".
 #
 #   ~/Documents/dotfiles/herdr-app/install-terminal-chat.sh
